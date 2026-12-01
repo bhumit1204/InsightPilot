@@ -1264,6 +1264,14 @@
             "type": "array",
             "title": "Insights"
           },
+          "anomalies": {
+            "items": {
+              "$ref": "#/components/schemas/Anomaly"
+            },
+            "type": "array",
+            "title": "Anomalies",
+            "default": []
+          },
           "view": {
             "$ref": "#/components/schemas/ViewState"
           },
@@ -1297,6 +1305,144 @@
           "generated_at"
         ],
         "title": "Analysis"
+      },
+      "Anomaly": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "grain": {
+            "type": "string",
+            "title": "Grain"
+          },
+          "start": {
+            "type": "string",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "title": "End"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down"
+            ],
+            "title": "Direction"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "expected": {
+            "type": "number",
+            "title": "Expected"
+          },
+          "headline": {
+            "type": "string",
+            "title": "Headline"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "data_problem",
+              "likely_real",
+              "unclear"
+            ],
+            "title": "Verdict"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/AnomalyCheck"
+            },
+            "type": "array",
+            "title": "Checks",
+            "default": []
+          },
+          "why": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Question"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chart_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chart Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "grain",
+          "start",
+          "end",
+          "direction",
+          "value",
+          "expected",
+          "headline",
+          "detail",
+          "verdict"
+        ],
+        "title": "Anomaly"
+      },
+      "AnomalyCheck": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "gap",
+              "duplicates",
+              "outlier_row",
+              "holiday",
+              "widespread",
+              "concentrated"
+            ],
+            "title": "Kind"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "data",
+              "check",
+              "real"
+            ],
+            "title": "Verdict"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "verdict",
+          "text"
+        ],
+        "title": "AnomalyCheck",
+        "description": "One thing checked about an unusual period, in a sentence."
       },
       "Answer": {
         "properties": {
@@ -1370,6 +1516,33 @@
           "file"
         ],
         "title": "Body_create_session_api_sessions_post"
+      },
+      "ChartMark": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down"
+            ],
+            "title": "Direction"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "label",
+          "direction"
+        ],
+        "title": "ChartMark"
       },
       "ChartSeries": {
         "properties": {
@@ -1481,6 +1654,14 @@
             },
             "type": "array",
             "title": "Series"
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/ChartMark"
+            },
+            "type": "array",
+            "title": "Marks",
+            "default": []
           }
         },
         "type": "object",

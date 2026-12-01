@@ -273,6 +273,11 @@ export interface components {
             charts: components["schemas"]["ChartSpec"][];
             /** Insights */
             insights: components["schemas"]["InsightCard"][];
+            /**
+             * Anomalies
+             * @default []
+             */
+            anomalies: components["schemas"]["Anomaly"][];
             view: components["schemas"]["ViewState"];
             controls: components["schemas"]["Controls"];
             /**
@@ -284,6 +289,63 @@ export interface components {
             rows: number;
             /** Generated At */
             generated_at: string;
+        };
+        /** Anomaly */
+        Anomaly: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Grain */
+            grain: string;
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "up" | "down";
+            /** Value */
+            value: number;
+            /** Expected */
+            expected: number;
+            /** Headline */
+            headline: string;
+            /** Detail */
+            detail: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "data_problem" | "likely_real" | "unclear";
+            /**
+             * Checks
+             * @default []
+             */
+            checks: components["schemas"]["AnomalyCheck"][];
+            why?: components["schemas"]["Question"] | null;
+            /** Chart Id */
+            chart_id?: string | null;
+        };
+        /**
+         * AnomalyCheck
+         * @description One thing checked about an unusual period, in a sentence.
+         */
+        AnomalyCheck: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "gap" | "duplicates" | "outlier_row" | "holiday" | "widespread" | "concentrated";
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "data" | "check" | "real";
+            /** Text */
+            text: string;
         };
         /** Answer */
         Answer: {
@@ -310,6 +372,18 @@ export interface components {
         Body_create_session_api_sessions_post: {
             /** File */
             file: string;
+        };
+        /** ChartMark */
+        ChartMark: {
+            /** Category */
+            category: string;
+            /** Label */
+            label: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "up" | "down";
         };
         /** ChartSeries */
         ChartSeries: {
@@ -352,6 +426,11 @@ export interface components {
             categories: string[];
             /** Series */
             series: components["schemas"]["ChartSeries"][];
+            /**
+             * Marks
+             * @default []
+             */
+            marks: components["schemas"]["ChartMark"][];
         };
         /** CleanLog */
         CleanLog: {
