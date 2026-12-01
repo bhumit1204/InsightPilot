@@ -3,6 +3,7 @@ from pydantic import BaseModel
 
 class HealthStatus(BaseModel):
     status: str
+    version: str = ""
 
 
 class ErrorBody(BaseModel):

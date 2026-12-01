@@ -49,7 +49,7 @@ export type ViewParams = {
 };
 
 /** Must match MAX_UPLOAD_MB on the backend; checked here first so people wait less. */
-export const MAX_UPLOAD_MB = 50;
+export const MAX_UPLOAD_MB = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB ?? 50) || 50;
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(
   /\/$/,

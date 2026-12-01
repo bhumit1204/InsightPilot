@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { AnalysisSection } from "@/components/analysis/analysis-section";
+import { ReportLink } from "@/components/analysis/report-link";
 import { ColumnTable } from "@/components/session/column-table";
 import { ContextEditor } from "@/components/session/context-editor";
 import { keyFigure, storySentence, storyTitle } from "@/components/session/data-story";
@@ -79,6 +80,12 @@ export function SessionOverview({ sessionId }: { sessionId: string }) {
           {storySentence(profile.data, ctx)}
           {figure && <> {figure}</>}
         </p>
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <ReportLink sessionId={sessionId} />
+          <span className="text-sm text-ink-muted">
+            Of what is on screen, with your choices below.
+          </span>
+        </div>
       </header>
 
       {(editing || unsure) && (
@@ -108,8 +115,9 @@ export function SessionOverview({ sessionId }: { sessionId: string }) {
         </div>
       </details>
 
-      <div className="border-t border-rule pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-4">
         <DeleteSessionButton sessionId={sessionId} />
+        <p className="text-sm text-ink-muted">This file is deleted automatically after 24 hours.</p>
       </div>
     </div>
   );
