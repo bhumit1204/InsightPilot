@@ -32,7 +32,7 @@ MAX_LINE_POINTS = 60
 
 def value_format(inputs: Inputs) -> ValueFormat:
     m = inputs.measure
-    return ValueFormat(currency=m.currency, indian=m.indian, average=m.average)
+    return ValueFormat(currency=m.currency, indian=m.indian, average=m.average, percent=m.percent)
 
 
 def trend_chart(inputs: Inputs) -> ChartSpec | None:
@@ -121,11 +121,11 @@ def group_trend_chart(inputs: Inputs, grouping: Grouping) -> ChartSpec | None:
     series = []
     for name in top:
         part = df[label == name]
-        values = m.aggregate(part.groupby(key[label == name])).reindex(periods)
+        values = m.aggregate_by(part, key[label == name]).reindex(periods)
         series.append(ChartSeries(name=str(name), values=[clean_number(v) for v in values]))
-    if grouping.groups > len(top) and not m.average:
+    if grouping.groups > len(top) and m.additive:
         rest = df[~label.isin(top)]
-        values = m.aggregate(rest.groupby(key[~label.isin(top)])).reindex(periods)
+        values = m.aggregate_by(rest, key[~label.isin(top)]).reindex(periods)
         series.append(
             ChartSeries(
                 name=f"{grouping.groups - len(top)} others",
@@ -159,7 +159,8 @@ def _freq(grain: str) -> str:
 def spread_chart(inputs: Inputs) -> ChartSpec | None:
     """How the values are spread: how many rows fall in each range."""
     m = inputs.measure
-    if m.column is None:
+    # Only for measures read straight from a column of numbers.
+    if m.how not in ("sum", "mean", "median", "max", "min", "latest"):
         return None
     values = inputs.df[m.column].dropna().astype(float)
     if values.nunique() < 5:

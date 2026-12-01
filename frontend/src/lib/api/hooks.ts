@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
@@ -10,6 +10,7 @@ import {
   type ContextUpdate,
   type Profile,
   unwrap,
+  type ViewParams,
   uploadCsv,
 } from "./client";
 
@@ -23,6 +24,7 @@ export const queryKeys = {
   context: (id: string) => ["session", id, "context"] as const,
   cleanLog: (id: string) => ["session", id, "clean-log"] as const,
   analysis: (id: string) => ["session", id, "analysis"] as const,
+  view: (id: string, view: ViewParams) => ["session", id, "analysis", view] as const,
 };
 
 const path = (sessionId: string) => ({ params: { path: { session_id: sessionId } } });
@@ -91,12 +93,20 @@ export function useCleanLog(sessionId: string) {
   });
 }
 
-/** Charts and insights, worked out on the server from the tidied data and its context. */
-export function useAnalysis(sessionId: string, enabled = true) {
+/**
+ * Charts and insights for one view of the data, worked out on the server.
+ * While a new view loads, the previous one stays on screen instead of a blank page.
+ */
+export function useAnalysis(sessionId: string, view: ViewParams = {}) {
   return useQuery({
-    queryKey: queryKeys.analysis(sessionId),
-    queryFn: () => unwrap(api.GET("/api/sessions/{session_id}/analysis", path(sessionId))),
-    enabled,
+    queryKey: queryKeys.view(sessionId, view),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/sessions/{session_id}/analysis", {
+          params: { path: { session_id: sessionId }, query: view },
+        }),
+      ),
+    placeholderData: keepPreviousData,
   });
 }
 

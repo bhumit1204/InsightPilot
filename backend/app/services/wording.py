@@ -15,7 +15,14 @@ SYMBOLS = {"INR": "₹", "USD": "$", "GBP": "£", "EUR": "€", "SGD": "S$"}
 AVERAGE_WORDS = {
     "price", "rate", "salary", "age", "rating", "score", "percent", "pct", "margin",
     "discount", "tenure", "temperature", "temp", "length", "width", "height", "weight",
-    "depth", "humidity", "speed",
+    "depth", "humidity", "speed", "per", "capita", "percap", "expectancy", "avg", "average",
+    "mean", "ratio", "index", "yield", "density", "efficiency", "lifeexp",
+}  # fmt: skip
+# Short forms in column names, spelled out: "gdpPercap" -> "GDP per capita".
+ABBREVIATIONS = {
+    "pop": "population", "percap": "per capita", "gdp": "GDP", "qty": "quantity",
+    "amt": "amount", "avg": "average", "lifeexp": "life expectancy", "yoy": "year on year",
+    "kpi": "KPI", "sku": "SKU", "mrp": "MRP", "gst": "GST",
 }  # fmt: skip
 
 
@@ -33,7 +40,9 @@ def humanize_column(name: str) -> str:
         unit = UNITS.get(last) or OTHER_UNITS[last]
         if len(parts) > 1 and parts[-1] == "in":  # "salary_in_usd" -> "Salary (USD)"
             parts.pop()
-    label = " ".join("ID" if w == "id" else w for w in parts) or str(name)
+    if parts[-2:] == ["life", "exp"]:
+        parts[-2:] = ["lifeexp"]
+    label = " ".join("ID" if w == "id" else ABBREVIATIONS.get(w, w) for w in parts) or str(name)
     label = label[0].upper() + label[1:]
     return f"{label} ({unit})" if unit else label
 
@@ -46,7 +55,8 @@ def lower_label(name: str) -> str:
 
 def prefers_average(name: str) -> bool:
     """Measures where a total means nothing (prices, salaries, ratings): use the average."""
-    return any(w in AVERAGE_WORDS for w in words(name))
+    parts = words(name)
+    return any(w in AVERAGE_WORDS for w in parts) or parts[-2:] == ["life", "exp"]
 
 
 def money_currency(name: str, details: dict, context_currency: str | None) -> str | None:

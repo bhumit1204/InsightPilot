@@ -68,7 +68,7 @@ def _by_period(inputs: Inputs, grain: str, frame: pd.DataFrame | None = None) ->
         inputs.df[time.column].dropna(), grain, time.regular, time.whole_years
     )
     key = frame[time.column].dt.to_period(FREQ[grain])
-    return inputs.measure.aggregate(frame.groupby(key)).reindex(periods)
+    return inputs.measure.aggregate_by(frame, key).reindex(periods)
 
 
 def year_over_year(inputs: Inputs) -> list[Fact]:

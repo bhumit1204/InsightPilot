@@ -27,6 +27,20 @@ export type ChartSpec = Schemas["ChartSpec"];
 export type ChartSeries = Schemas["ChartSeries"];
 export type InsightCard = Schemas["InsightCard"];
 export type ValueFormat = Schemas["ValueFormat"];
+export type ViewState = Schemas["ViewState"];
+export type Controls = Schemas["Controls"];
+export type MeasureOption = Schemas["MeasureOption"];
+
+/** The user's choices, as sent to the server. Empty means "let the app decide". */
+export type ViewParams = {
+  measure?: string;
+  how?: string;
+  grain?: string;
+  start?: string;
+  end?: string;
+  group?: string;
+  filter?: string[]; // "region=South"
+};
 
 /** Must match MAX_UPLOAD_MB on the backend; checked here first so people wait less. */
 export const MAX_UPLOAD_MB = 50;

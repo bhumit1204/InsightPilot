@@ -794,7 +794,7 @@
           "sessions"
         ],
         "summary": "Read Analysis",
-        "description": "Up to four charts and five plain-sentence insights about the main number.",
+        "description": "Up to four charts and five plain-sentence insights for one view of the data.\n\nEvery parameter is optional; the app recommends the rest. `controls` in the response lists\nevery choice that makes sense for this data, so the frontend never offers a bad one.",
         "operationId": "read_analysis_api_sessions__session_id__analysis_get",
         "parameters": [
           {
@@ -804,6 +804,115 @@
             "schema": {
               "type": "string",
               "title": "Session Id"
+            }
+          },
+          {
+            "name": "measure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Measure"
+            }
+          },
+          {
+            "name": "how",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "How"
+            }
+          },
+          {
+            "name": "grain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Grain"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Group"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Filter"
             }
           }
         ],
@@ -979,6 +1088,24 @@
             "type": "array",
             "title": "Insights"
           },
+          "view": {
+            "$ref": "#/components/schemas/ViewState"
+          },
+          "controls": {
+            "$ref": "#/components/schemas/Controls"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "default": []
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
           "generated_at": {
             "type": "string",
             "title": "Generated At"
@@ -988,6 +1115,9 @@
         "required": [
           "charts",
           "insights",
+          "view",
+          "controls",
+          "rows",
           "generated_at"
         ],
         "title": "Analysis"
@@ -1626,6 +1756,64 @@
         "title": "ContextUpdate",
         "description": "Fields the user can change on the confirmation card. Anything left out stays as is."
       },
+      "Controls": {
+        "properties": {
+          "measures": {
+            "items": {
+              "$ref": "#/components/schemas/MeasureOption"
+            },
+            "type": "array",
+            "title": "Measures"
+          },
+          "grains": {
+            "items": {
+              "$ref": "#/components/schemas/GrainOption"
+            },
+            "type": "array",
+            "title": "Grains"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupOption"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "date_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Min"
+          },
+          "date_max": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Max"
+          },
+          "recommended": {
+            "$ref": "#/components/schemas/ViewState"
+          }
+        },
+        "type": "object",
+        "required": [
+          "measures",
+          "grains",
+          "groups",
+          "recommended"
+        ],
+        "title": "Controls"
+      },
       "DataContext": {
         "properties": {
           "domain": {
@@ -1796,6 +1984,84 @@
         "title": "ErrorResponse",
         "description": "The shape of every error the API returns."
       },
+      "Filter": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "title": "Column"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "value"
+        ],
+        "title": "Filter"
+      },
+      "GrainOption": {
+        "properties": {
+          "grain": {
+            "type": "string",
+            "title": "Grain"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grain",
+          "label",
+          "available"
+        ],
+        "title": "GrainOption"
+      },
+      "GroupOption": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "title": "Column"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "values": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "label",
+          "values"
+        ],
+        "title": "GroupOption"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1871,6 +2137,66 @@
           "headline"
         ],
         "title": "InsightCard"
+      },
+      "MeasureOption": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/MethodOption"
+            },
+            "type": "array",
+            "title": "Methods"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "methods"
+        ],
+        "title": "MeasureOption"
+      },
+      "MethodOption": {
+        "properties": {
+          "how": {
+            "type": "string",
+            "title": "How"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "recommended": {
+            "type": "boolean",
+            "title": "Recommended",
+            "default": false
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "how",
+          "label"
+        ],
+        "title": "MethodOption"
       },
       "Profile": {
         "properties": {
@@ -2367,11 +2693,87 @@
             "type": "boolean",
             "title": "Average",
             "default": false
+          },
+          "percent": {
+            "type": "boolean",
+            "title": "Percent",
+            "default": false
           }
         },
         "type": "object",
         "title": "ValueFormat",
         "description": "How the frontend should write a value: ₹12.3 crore, 4.5 lakh or 3.4 million."
+      },
+      "ViewState": {
+        "properties": {
+          "measure": {
+            "type": "string",
+            "title": "Measure"
+          },
+          "how": {
+            "type": "string",
+            "title": "How"
+          },
+          "grain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grain"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "filters": {
+            "items": {
+              "$ref": "#/components/schemas/Filter"
+            },
+            "type": "array",
+            "title": "Filters",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "measure",
+          "how"
+        ],
+        "title": "ViewState",
+        "description": "Everything the user can change. Empty fields mean \"let the app decide\"."
       }
     }
   }

@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, File, Response, UploadFile, status
+from fastapi import APIRouter, File, Query, Response, UploadFile, status
 
 from app.core.config import get_settings
 from app.core.errors import AppError
@@ -107,6 +107,28 @@ def confirm_context(session_id: str, update: ContextUpdate) -> ContextResponse:
 
 
 @router.get("/{session_id}/analysis", response_model=Analysis)
-def read_analysis(session_id: str) -> Analysis:
-    """Up to four charts and five plain-sentence insights about the main number."""
-    return analysis_service.get_analysis(session_id)
+def read_analysis(
+    session_id: str,
+    measure: str | None = None,
+    how: str | None = None,
+    grain: str | None = None,
+    start: str | None = None,
+    end: str | None = None,
+    group: str | None = None,
+    filter: Annotated[list[str], Query()] = [],  # noqa: A002, B006 - "region=South"
+) -> Analysis:
+    """Up to four charts and five plain-sentence insights for one view of the data.
+
+    Every parameter is optional; the app recommends the rest. `controls` in the response lists
+    every choice that makes sense for this data, so the frontend never offers a bad one.
+    """
+    request = analysis_service.ViewRequest(
+        measure=measure,
+        how=how,
+        grain=grain,
+        start=start,
+        end=end,
+        group=group,
+        filters=filter,
+    )
+    return analysis_service.get_analysis(session_id, request)

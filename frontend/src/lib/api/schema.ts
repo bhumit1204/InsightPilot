@@ -169,7 +169,10 @@ export interface paths {
         };
         /**
          * Read Analysis
-         * @description Up to four charts and five plain-sentence insights about the main number.
+         * @description Up to four charts and five plain-sentence insights for one view of the data.
+         *
+         *     Every parameter is optional; the app recommends the rest. `controls` in the response lists
+         *     every choice that makes sense for this data, so the frontend never offers a bad one.
          */
         get: operations["read_analysis_api_sessions__session_id__analysis_get"];
         put?: never;
@@ -230,6 +233,15 @@ export interface components {
             charts: components["schemas"]["ChartSpec"][];
             /** Insights */
             insights: components["schemas"]["InsightCard"][];
+            view: components["schemas"]["ViewState"];
+            controls: components["schemas"]["Controls"];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Rows */
+            rows: number;
             /** Generated At */
             generated_at: string;
         };
@@ -426,6 +438,20 @@ export interface components {
             /** Time Grain */
             time_grain?: string | null;
         };
+        /** Controls */
+        Controls: {
+            /** Measures */
+            measures: components["schemas"]["MeasureOption"][];
+            /** Grains */
+            grains: components["schemas"]["GrainOption"][];
+            /** Groups */
+            groups: components["schemas"]["GroupOption"][];
+            /** Date Min */
+            date_min?: string | null;
+            /** Date Max */
+            date_max?: string | null;
+            recommended: components["schemas"]["ViewState"];
+        };
         /** DataContext */
         DataContext: {
             /** Domain */
@@ -481,6 +507,33 @@ export interface components {
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
         };
+        /** Filter */
+        Filter: {
+            /** Column */
+            column: string;
+            /** Value */
+            value: string;
+        };
+        /** GrainOption */
+        GrainOption: {
+            /** Grain */
+            grain: string;
+            /** Label */
+            label: string;
+            /** Available */
+            available: boolean;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** GroupOption */
+        GroupOption: {
+            /** Column */
+            column: string;
+            /** Label */
+            label: string;
+            /** Values */
+            values: string[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -507,6 +560,29 @@ export interface components {
             direction: "up" | "down" | "neutral";
             /** Chart Id */
             chart_id?: string | null;
+        };
+        /** MeasureOption */
+        MeasureOption: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Methods */
+            methods: components["schemas"]["MethodOption"][];
+        };
+        /** MethodOption */
+        MethodOption: {
+            /** How */
+            how: string;
+            /** Label */
+            label: string;
+            /**
+             * Recommended
+             * @default false
+             */
+            recommended: boolean;
+            /** Reason */
+            reason?: string | null;
         };
         /** Profile */
         Profile: {
@@ -678,6 +754,34 @@ export interface components {
              * @default false
              */
             average: boolean;
+            /**
+             * Percent
+             * @default false
+             */
+            percent: boolean;
+        };
+        /**
+         * ViewState
+         * @description Everything the user can change. Empty fields mean "let the app decide".
+         */
+        ViewState: {
+            /** Measure */
+            measure: string;
+            /** How */
+            how: string;
+            /** Grain */
+            grain?: string | null;
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+            /** Group */
+            group?: string | null;
+            /**
+             * Filters
+             * @default []
+             */
+            filters: components["schemas"]["Filter"][];
         };
     };
     responses: never;
@@ -1323,7 +1427,15 @@ export interface operations {
     };
     read_analysis_api_sessions__session_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                measure?: string | null;
+                how?: string | null;
+                grain?: string | null;
+                start?: string | null;
+                end?: string | null;
+                group?: string | null;
+                filter?: string[];
+            };
             header?: never;
             path: {
                 session_id: string;
