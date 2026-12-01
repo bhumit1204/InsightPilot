@@ -24,6 +24,7 @@ class ChartSpec(BaseModel):
     title: str
     caption: str | None = None  # the one thing to notice, in a sentence
     note: str | None = None  # small print, e.g. an incomplete month left out
+    reading: str | None = None  # how to read the chart, for people new to charts
     horizontal: bool = False
     value_label: str
     value_format: ValueFormat

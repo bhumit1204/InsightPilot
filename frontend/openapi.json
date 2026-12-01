@@ -1209,6 +1209,17 @@
             ],
             "title": "Note"
           },
+          "reading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading"
+          },
           "horizontal": {
             "type": "boolean",
             "title": "Horizontal",

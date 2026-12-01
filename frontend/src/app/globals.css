@@ -132,3 +132,26 @@ body {
     24px 24px;
   background-position: -1px -1px;
 }
+
+/* A chart reached from an insight or a quick question is outlined for a moment. */
+@keyframes flash-outline {
+  0%,
+  60% {
+    outline-color: var(--route);
+  }
+  100% {
+    outline-color: transparent;
+  }
+}
+
+[data-flash] {
+  outline: 3px solid transparent;
+  outline-offset: 4px;
+  animation: flash-outline 1.6s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-flash] {
+    animation: none;
+  }
+}

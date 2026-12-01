@@ -22,7 +22,13 @@ from app.services.analysis_inputs import (
     group_totals,
     series_by_period,
 )
-from app.services.wording import format_percent, period_label, plural_label, singular_label
+from app.services.wording import (
+    GRAIN_NOUNS,
+    format_percent,
+    period_label,
+    plural_label,
+    singular_label,
+)
 
 MAX_CHARTS = 4
 TOP_BARS = 8
@@ -52,6 +58,9 @@ def trend_chart(inputs: Inputs) -> ChartSpec | None:
         title=f"{inputs.measure.what} by {time.noun}",
         caption=caption,
         note=time.note,
+        reading=(
+            f"Each point is one {time.noun}. The higher the line, the higher the {m.what_lower}."
+        ),
         value_label=inputs.measure.what,
         value_format=value_format(inputs),
         categories=[time.label(p) for p in time.periods],
@@ -90,6 +99,7 @@ def breakdown_chart(inputs: Inputs, grouping: Grouping, chart_id: str) -> ChartS
         horizontal=True,
         title=f"{inputs.measure.what} by {grouping.label.lower()}",
         caption=caption,
+        reading=f"One bar per {singular_label(grouping.column)}. A longer bar means more.",
         value_label=inputs.measure.what,
         value_format=value_format(inputs),
         categories=names,
@@ -145,6 +155,10 @@ def group_trend_chart(inputs: Inputs, grouping: Grouping) -> ChartSpec | None:
             if len(series) > len(top)
             else f"The top {len(top)} {plural_label(grouping.column)}."
         ),
+        reading=(
+            f"One line per {singular_label(grouping.column)}, one point per {GRAIN_NOUNS[grain]}. "
+            "Lines that climb are growing."
+        ),
         value_label=inputs.measure.what,
         value_format=value_format(inputs),
         categories=[period_label(p, grain) for p in periods],
@@ -177,6 +191,7 @@ def spread_chart(inputs: Inputs) -> ChartSpec | None:
         kind="bar",
         title=f"How {m.noun} values are spread",
         caption=f"Most rows are between {labels[busiest]}.",
+        reading="Each bar counts the rows whose value falls in that range.",
         value_label="Number of rows",
         value_format=ValueFormat(currency=None, indian=m.indian),
         categories=labels,

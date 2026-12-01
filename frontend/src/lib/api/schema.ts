@@ -277,6 +277,8 @@ export interface components {
             caption?: string | null;
             /** Note */
             note?: string | null;
+            /** Reading */
+            reading?: string | null;
             /**
              * Horizontal
              * @default false

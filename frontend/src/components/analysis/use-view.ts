@@ -50,5 +50,5 @@ export function useView() {
   const reset = useCallback(() => setView({}), [setView]);
   const changed = Object.keys(view).length > 0;
 
-  return { view, update, reset, changed };
+  return { view, update, setView, reset, changed };
 }
