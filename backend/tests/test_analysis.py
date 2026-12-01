@@ -87,8 +87,9 @@ def test_retail_charts_and_insights():
     assert sum(bars) == pytest.approx(data["revenue_inr"].sum(), rel=1e-6)
 
     headlines = [card["headline"] for card in result["insights"]]
-    # The planted lockdown dip is found, as an unusually low month in spring 2020.
-    assert any("2020 was unusually low" in h for h in headlines)
+    # The planted lockdown dip is found once, by the anomaly checks, not again as an insight.
+    assert not any("unusually" in h for h in headlines)
+    assert any(a["label"] == "Apr – Jun 2020" for a in result["anomalies"])
     assert len(result["insights"]) <= 5
 
 

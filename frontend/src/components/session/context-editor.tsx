@@ -43,12 +43,19 @@ export function ContextEditor({
   }
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-4 rounded-lg border border-rule bg-surface p-5">
+    <form
+      onSubmit={save}
+      className="flex flex-col gap-4 rounded-lg border border-rule bg-surface p-5"
+    >
       {prompt && <p className="font-semibold">{prompt}</p>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-ink-muted">What is this data about?</span>
-          <select className={selectClass} value={domain} onChange={(e) => setDomain(e.target.value)}>
+          <select
+            className={selectClass}
+            value={domain}
+            onChange={(e) => setDomain(e.target.value)}
+          >
             {options.domains.map((d) => (
               <option key={d.key} value={d.key}>
                 {d.label}
@@ -58,7 +65,11 @@ export function ContextEditor({
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-ink-muted">Where is it from?</span>
-          <select className={selectClass} value={region} onChange={(e) => setRegion(e.target.value)}>
+          <select
+            className={selectClass}
+            value={region}
+            onChange={(e) => setRegion(e.target.value)}
+          >
             {options.regions.map((r) => (
               <option key={r} value={r}>
                 {r}
@@ -74,9 +85,7 @@ export function ContextEditor({
             disabled={options.metrics.length === 0}
             onChange={(e) => setMetric(e.target.value)}
           >
-            <option value="">
-              {options.metrics.length === 0 ? "No number columns" : "None"}
-            </option>
+            <option value="">{options.metrics.length === 0 ? "No number columns" : "None"}</option>
             {options.metrics.map((m) => (
               <option key={m} value={m}>
                 {humanizeColumn(m)}

@@ -16,9 +16,12 @@ const SPOKEN = { up: "Rise", down: "Fall", neutral: "Finding" };
 export function InsightList({
   insights,
   onWhy,
+  chartHref,
 }: {
   insights: InsightCard[];
   onWhy?: (question: Question) => void;
+  /** Where a chart lives when it is not on this page; null: it is here, scroll to it. */
+  chartHref?: (chartId: string) => string | null;
 }) {
   return (
     <ol className="grid gap-3 md:grid-cols-2">
@@ -42,8 +45,9 @@ export function InsightList({
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 {card.chart_id && (
                   <a
-                    href={`#chart-${card.chart_id}`}
+                    href={chartHref?.(card.chart_id) ?? `#chart-${card.chart_id}`}
                     onClick={(event) => {
+                      if (chartHref?.(card.chart_id!)) return; // another page: follow the link
                       event.preventDefault();
                       showChart(card.chart_id!);
                     }}

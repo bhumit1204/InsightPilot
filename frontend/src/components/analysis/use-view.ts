@@ -6,6 +6,25 @@ import { useCallback, useMemo } from "react";
 import type { ViewParams } from "@/lib/api/client";
 
 const KEYS = ["measure", "how", "grain", "start", "end", "group"] as const;
+const STORAGE_PREFIX = "insightpilot-view:";
+
+/** Keep the last choices for a page, so leaving and coming back keeps them. */
+function remember(pathname: string, query: string) {
+  try {
+    sessionStorage.setItem(STORAGE_PREFIX + pathname, query);
+  } catch {
+    // storage blocked: the choices still work, they are just not kept between tabs
+  }
+}
+
+/** The last choices made on a page, as a query string ("" for none). Call from handlers. */
+export function rememberedQuery(pathname: string): string {
+  try {
+    return sessionStorage.getItem(STORAGE_PREFIX + pathname) ?? "";
+  } catch {
+    return "";
+  }
+}
 
 /**
  * The user's choices live in the web address (?measure=revenue_inr&grain=quarterly), so a
@@ -36,6 +55,7 @@ export function useView() {
       }
       for (const filter of next.filter ?? []) params.append("filter", filter);
       const query = params.toString();
+      remember(pathname, query);
       router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
     },
     [router, pathname],

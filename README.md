@@ -4,7 +4,7 @@
 
 InsightPilot is a data analyst assistant for small businesses and non-technical teams. Upload any CSV (sales, HR, expenses) and it profiles the data, builds charts, writes plain-language insights, answers your questions, and explains unusual jumps and dips using the data itself and news from that time.
 
-> **Status:** v1.0.0. Upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and puts it all in a PDF. No AI is involved yet; v2 adds it. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
+> **Status:** v1.1.0. Upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and puts it all in a PDF. No AI is involved yet; v2 adds it. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ---
 
@@ -55,6 +55,10 @@ InsightPilot is built in two versions.
 | News around each anomaly | v1 | Done |
 | PDF insights report | v1 | Done |
 | Uploads deleted automatically after 24 hours | v1 | Done |
+| Clearer layout: Overview, Explore, Ask and Data tabs | v1.1 | Done |
+| Click a chart point for Why, News, Compare and Add to… | v1.2 | Planned |
+| Dashboard builder | v1.3 | Planned |
+| Report builder with an editable Word file | v1.4 | Planned |
 | Plain-English questions | v2 | Planned |
 | AI-written explanations with sources | v2 | Planned |
 | Market radar: forecast plus news signals | v2 | Planned |
@@ -414,7 +418,11 @@ All errors use one format:
 | 8 | Anomaly detection and internal checks | v1 | Done |
 | 9 | Keyword news around anomalies | v1 | Done |
 | 10 | Report, deploy and v1 launch | v1 | Done |
-| 11 | LLM adapter and context guess | v2 | Next |
+| 10.1 | Clearer layout (tabs, one job per page) | v1.1 | Done |
+| 10.2 | Click-on-chart actions | v1.2 | Next |
+| 10.3 | Dashboard builder | v1.3 | |
+| 10.4 | Report builder (PDF and Word) | v1.4 | |
+| 11 | LLM adapter and context guess | v2 | |
 | 12 | Plain-English intent parser | v2 | |
 | 13 | LLM insights and news explanations | v2 | |
 | 14 | Market radar | v2 | |

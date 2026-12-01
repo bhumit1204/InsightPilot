@@ -1,12 +1,10 @@
 "use client";
 
-import { ArrowRight, LoaderCircle, MessageCircleQuestion, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowRight, MessageCircleQuestion, X } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { Answer, Controls, Question, QuestionOptions } from "@/lib/api/client";
-import { useAsk, useQuestions } from "@/lib/api/hooks";
 
 import { Chart } from "./chart";
 import { InlineSelect, type Option } from "./inline-select";
@@ -21,7 +19,7 @@ const KINDS: { kind: Kind; label: string }[] = [
   { kind: "why", label: "Why did it change?" },
 ];
 
-function Chips({
+export function Chips({
   items,
   onPick,
   disabled,
@@ -50,7 +48,7 @@ function Chips({
 }
 
 /** Build a question from dropdowns, one sentence per kind of question. */
-function Builder({
+export function Builder({
   options,
   controls,
   onAsk,
@@ -249,7 +247,7 @@ function Builder({
   );
 }
 
-function AnswerCard({
+export function AnswerCard({
   answer,
   onAsk,
   onClose,
@@ -257,7 +255,7 @@ function AnswerCard({
 }: {
   answer: Answer;
   onAsk: (question: Question) => void;
-  onClose: () => void;
+  onClose?: () => void;
   busy: boolean;
 }) {
   return (
@@ -284,14 +282,16 @@ function AnswerCard({
             </ul>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close this answer"
-          className="rounded-md p-1.5 text-ink-muted hover:bg-terrain hover:text-ink"
-        >
-          <X aria-hidden className="size-4" />
-        </button>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close this answer"
+            className="rounded-md p-1.5 text-ink-muted hover:bg-terrain hover:text-ink"
+          >
+            <X aria-hidden className="size-4" />
+          </button>
+        )}
       </div>
       {answer.chart && <Chart spec={answer.chart} />}
       {answer.follow_ups.length > 0 && (
@@ -301,107 +301,5 @@ function AnswerCard({
         </div>
       )}
     </article>
-  );
-}
-
-/** Questions people ask about a sheet like this, answered in one sentence and a chart. */
-/** Asking lives above the page sections, so a "Why?" on an insight card can ask too. */
-export function useAsking(sessionId: string) {
-  const ask = useAsk(sessionId);
-  const answerRef = useRef<HTMLDivElement>(null);
-  const run = (question: Question) => {
-    const show = () =>
-      window.setTimeout(
-        () => answerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }),
-        50,
-      );
-    show(); // show "Working it out…" straight away
-    ask.mutate(question, { onSettled: show });
-  };
-  return { ask, run, answerRef };
-}
-
-export function AskSection({
-  sessionId,
-  controls,
-  asking,
-}: {
-  sessionId: string;
-  controls: Controls;
-  asking: ReturnType<typeof useAsking>;
-}) {
-  const options = useQuestions(sessionId);
-  const { ask, run, answerRef } = asking;
-  const [building, setBuilding] = useState(false);
-
-  const suggestions = options.data?.suggestions ?? [];
-  const asked = ask.isPending || ask.isError || Boolean(ask.data);
-  // Nothing to suggest (or the suggestions failed): the section only appears for a "Why?".
-  if (!asked && (options.isError || (options.data && !suggestions.length))) return null;
-  if (!asked && !options.data) {
-    return (
-      <div className="flex flex-col gap-3">
-        <h2 className="text-xl font-bold">Ask a question</h2>
-        <div className="flex flex-wrap gap-2">
-          <Skeleton className="h-9 w-64 rounded-full" />
-          <Skeleton className="h-9 w-56 rounded-full" />
-          <Skeleton className="h-9 w-48 rounded-full" />
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      <h2 className="text-xl font-bold">Ask a question</h2>
-      <div className="flex flex-col gap-4 rounded-lg border border-rule bg-surface p-4 sm:p-5">
-        {suggestions.length > 0 && options.data && (
-          <>
-            <p className="text-sm text-ink-muted">
-              Tap a question to get a one-line answer and a chart.
-            </p>
-            <Chips items={suggestions} onPick={run} disabled={ask.isPending} />
-            <button
-              type="button"
-              aria-expanded={building}
-              onClick={() => setBuilding((v) => !v)}
-              className="self-start text-sm font-semibold text-chart-blue underline-offset-4 hover:underline"
-            >
-              {building ? "Hide" : "Or ask your own, by picking the words"}
-            </button>
-            {building && (
-              <Builder
-                options={options.data}
-                controls={controls}
-                onAsk={run}
-                busy={ask.isPending}
-              />
-            )}
-          </>
-        )}
-
-        <div ref={answerRef} aria-live="polite" className="scroll-mt-24">
-          {ask.isPending && !ask.data && (
-            <p className="flex items-center gap-2 font-semibold text-chart-blue">
-              <LoaderCircle aria-hidden className="size-4 animate-spin" />
-              Working it out…
-            </p>
-          )}
-          {ask.isError && (
-            <p role="alert" className="text-ink-muted">
-              {ask.error.message}
-            </p>
-          )}
-          {ask.data && !ask.isError && (
-            <AnswerCard
-              answer={ask.data}
-              onAsk={run}
-              onClose={() => ask.reset()}
-              busy={ask.isPending}
-            />
-          )}
-        </div>
-      </div>
-    </div>
   );
 }

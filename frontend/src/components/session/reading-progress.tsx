@@ -27,7 +27,9 @@ export function ReadingProgress({ steps }: { steps: Step[] }) {
               <span aria-hidden className="size-5 rounded-full border-2 border-rule" />
             )}
             {step.label}
-            <span className="sr-only">{step.done ? " (done)" : i === current ? " (in progress)" : ""}</span>
+            <span className="sr-only">
+              {step.done ? " (done)" : i === current ? " (in progress)" : ""}
+            </span>
           </li>
         ))}
       </ol>

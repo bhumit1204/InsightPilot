@@ -2,6 +2,18 @@
 
 All notable changes to InsightPilot. Versions follow the phases in the [roadmap](README.md#roadmap).
 
+## 1.1.0: A clearer layout
+
+- **Four tabs, one job each:** Overview (start here: what stands out, the main chart, what is worth a look), Explore (all charts, with the choices in a labelled panel beside them, and the unusual days with their checks and news), Ask (questions and every answer, newest first), and Data (what was tidied, how each column was read, deleting the file).
+- **Nothing shown twice:** unusual months are no longer repeated as insight cards; the unusual-days checks cover them.
+- **Answers open beside the page:** a "Why?" anywhere opens its answer in a side panel, and every answer is kept on the Ask page.
+- **Choices are kept per tab:** leaving Explore and coming back keeps what was picked.
+- On phones the tabs sit in a bar along the bottom, and Explore's choices fold away above the charts.
+
+## 1.0.1
+
+- Charts redraw after switching back from "Show numbers".
+
 ## 1.0.0: v1 launch
 
 - **PDF report** of the current view: what the data is, what stands out, unusual days and months with their checks, and the charts in the app's colours.

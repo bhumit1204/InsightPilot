@@ -10,7 +10,6 @@ import pandas as pd
 from app.models.analysis import InsightCard, Question
 from app.services.analysis_inputs import FREQ, Grouping, Inputs, full_periods, group_totals
 from app.services.wording import (
-    GRAIN_NOUNS,
     format_percent,
     period_label,
     plural_label,
@@ -18,9 +17,6 @@ from app.services.wording import (
 )
 
 MAX_CARDS = 5
-UNUSUAL_LOW = 0.6  # a period below 60% of a typical one is worth pointing out
-UNUSUAL_HIGH = 1.6
-MIN_PERIODS_FOR_UNUSUAL = 6
 MEANINGFUL_CHANGE = 0.01  # under 1%: "about the same"
 MOVER_CHANGE = 0.05  # a group must move at least 5% to be called out
 
@@ -150,89 +146,6 @@ def latest_change(inputs: Inputs) -> list[Fact]:
             ),
         )
     ]
-
-
-def _local_typical(values: pd.Series) -> pd.Series:
-    """For each period, the median of the three periods on either side of it.
-
-    Comparing with the neighbours, not the whole history, means steady growth (population,
-    a young business) is not mistaken for an unusual year. The ends lack neighbours: NaN.
-    """
-    typical = []
-    for i in range(len(values)):
-        if i < 2 or i > len(values) - 3:
-            typical.append(float("nan"))
-            continue
-        around = pd.concat([values.iloc[max(0, i - 3) : i], values.iloc[i + 1 : i + 4]])
-        typical.append(float(around.median()))
-    return pd.Series(typical, index=values.index)
-
-
-def _reference(values: pd.Series, period: pd.Period) -> pd.Period:
-    """What to explain an unusual period against: the same time a year earlier, if there is
-    data for it (May 2020 against May 2019), else the period before."""
-    steps = {"M": 12, "Q": 4, "W": 52, "D": 364}.get(period.freqstr[0], 1)
-    year_before = period - steps
-    if year_before in values.index:
-        return year_before
-    earlier = [p for p in values.index if p < period]
-    return earlier[-1] if earlier else period
-
-
-def unusual_periods(inputs: Inputs) -> list[Fact]:
-    grain = _comparison_grain(inputs)
-    values = _by_period(inputs, grain).dropna()
-    if len(values) < MIN_PERIODS_FOR_UNUSUAL or (values <= 0).all():
-        return []
-    local = _local_typical(values)
-    # Ignore stretches far smaller than usual (Walmart's first stores: 1 against 2 is not news).
-    local = local.where(local >= 0.2 * float(values.median()))
-    ratio = (values / local.where(local > 0)).dropna()
-    if ratio.empty:
-        return []
-    m = inputs.measure
-    noun = GRAIN_NOUNS[grain]
-    facts: list[Fact] = []
-
-    low_period = ratio.idxmin()
-    low, typical = float(values[low_period]), float(local[low_period])
-    if ratio[low_period] < UNUSUAL_LOW:
-        facts.append(
-            Fact(
-                90,
-                InsightCard(
-                    id="unusual-low",
-                    headline=f"{period_label(low_period, grain)} was unusually low",
-                    detail=(
-                        f"{m.fmt(low)}, {format_percent(1 - low / typical)} below "
-                        f"a typical {noun} around then ({m.fmt(typical)})."
-                    ),
-                    direction="down",
-                    chart_id="trend",
-                    why=_why(inputs, _reference(values, low_period), low_period, grain),
-                ),
-            )
-        )
-    high_period = ratio.idxmax()
-    high, typical = float(values[high_period]), float(local[high_period])
-    if ratio[high_period] > UNUSUAL_HIGH:
-        facts.append(
-            Fact(
-                60,
-                InsightCard(
-                    id="unusual-high",
-                    headline=f"{period_label(high_period, grain)} was unusually high",
-                    detail=(
-                        f"{m.fmt(high)}, {format_percent(high / typical - 1)} above "
-                        f"a typical {noun} around then ({m.fmt(typical)})."
-                    ),
-                    direction="up",
-                    chart_id="trend",
-                    why=_why(inputs, _reference(values, high_period), high_period, grain),
-                ),
-            )
-        )
-    return facts
 
 
 def _group_totals(inputs: Inputs, grouping: Grouping, frame: pd.DataFrame | None = None):
@@ -369,7 +282,7 @@ def build_insights(inputs: Inputs) -> list[InsightCard]:
     if inputs.time is not None:
         facts += year_over_year(inputs)
         facts += latest_change(inputs)
-        facts += unusual_periods(inputs)
+        # Unusual periods are not repeated here: the anomaly checks cover them, with causes.
     for grouping, chart_id in zip(inputs.groupings[:2], ["breakdown", "breakdown-2"], strict=False):
         facts += leader(inputs, grouping, chart_id)
         facts += movers(inputs, grouping, chart_id)
