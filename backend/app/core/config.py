@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,7 +20,19 @@ class Settings(BaseSettings):
     # Demo datasets shown on the upload page (the repo's samples/ folder by default).
     samples_dir: Path = Path(__file__).resolve().parents[3] / "samples"
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    # AI features (v2). Not used yet; empty means the app runs without AI, as it does today.
+    # SecretStr keeps the key out of logs and error messages.
+    openrouter_api_key: SecretStr | None = None
+    llm_model: str = ""
+
+    # News around unusual dates (Phase 9). Without a key only GDELT is used, which covers
+    # roughly the last three months. Get a free key at https://open-platform.theguardian.com
+    guardian_api_key: SecretStr | None = None
+    news_enabled: bool = True  # false: never contact news services
+    news_timeout_seconds: float = 8.0
+
+    # Unknown entries in .env are ignored instead of stopping the server.
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     @property
     def origins_list(self) -> list[str]:

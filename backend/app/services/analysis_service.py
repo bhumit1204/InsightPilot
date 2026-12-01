@@ -19,7 +19,7 @@ from app.models.analysis import (
     MethodOption,
     ViewState,
 )
-from app.services import storage
+from app.services import news, storage
 from app.services.analysis_inputs import (
     FREQ,
     GRAIN_ORDER,
@@ -39,6 +39,9 @@ from app.services.profile_service import get_profile, load_typed_data
 from app.services.wording import GRAIN_NOUNS, humanize_column
 
 MAX_CACHED_VIEWS = 20
+# Bump when the analysis changes shape or content, so results saved by an older version of
+# the app are rebuilt instead of shown (an old cache has no unusual days, for example).
+CACHE_VERSION = "0.9.0"
 MAX_FILTER_VALUES = 50
 GRAIN_LABELS = {g: GRAIN_NOUNS[g].capitalize() for g in GRAIN_ORDER}
 
@@ -164,18 +167,22 @@ def _controls(df: pd.DataFrame, view_df: pd.DataFrame, profile: dict, context: d
 
 def _cached(session_id: str, key: str) -> Analysis | None:
     cache = storage.read_json(session_id, storage.ANALYSIS_FILE) or {}
+    if cache.get("version") != CACHE_VERSION:
+        return None
     entry = cache.get("views", {}).get(key)
     return Analysis(**entry) if entry else None
 
 
 def _remember(session_id: str, key: str, analysis: Analysis) -> None:
     cache = storage.read_json(session_id, storage.ANALYSIS_FILE) or {}
-    views = cache.get("views", {})
+    views = cache.get("views", {}) if cache.get("version") == CACHE_VERSION else {}
     views.pop(key, None)
     views[key] = analysis.model_dump()
     while len(views) > MAX_CACHED_VIEWS:  # oldest first, as dicts keep insertion order
         views.pop(next(iter(views)))
-    storage.write_json(session_id, storage.ANALYSIS_FILE, {"views": views})
+    storage.write_json(
+        session_id, storage.ANALYSIS_FILE, {"version": CACHE_VERSION, "views": views}
+    )
 
 
 def get_analysis(session_id: str, request: ViewRequest | None = None) -> Analysis:
@@ -253,6 +260,7 @@ def get_analysis(session_id: str, request: ViewRequest | None = None) -> Analysi
         charts=charts,
         insights=insights,
         anomalies=anomalies,
+        news_enabled=news.news_available(),
         view=view,
         controls=controls,
         notes=notes,

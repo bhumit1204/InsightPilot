@@ -8,6 +8,7 @@ import {
   CircleHelp,
   HelpCircle,
   LineChart,
+  Newspaper,
   SearchCheck,
 } from "lucide-react";
 import { useState } from "react";
@@ -15,6 +16,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import type { Anomaly, Question } from "@/lib/api/client";
 
+import { NewsPanel } from "./news-panel";
 import { showChart } from "./show-chart";
 
 const VERDICTS = {
@@ -33,13 +35,20 @@ const SHOWN_AT_FIRST = 3;
  * The verdict is always words plus an icon, never colour alone.
  */
 export function AnomalyList({
+  sessionId,
   anomalies,
+  newsEnabled,
   onWhy,
 }: {
+  sessionId: string;
   anomalies: Anomaly[];
+  newsEnabled: boolean;
   onWhy?: (question: Question) => void;
 }) {
   const [all, setAll] = useState(false);
+  // News is fetched only for the stretches someone asks about: the free quota is small.
+  const [newsFor, setNewsFor] = useState<Set<string>>(new Set());
+  const askNews = (id: string) => setNewsFor((current) => new Set(current).add(id));
   const shown = all ? anomalies : anomalies.slice(0, SHOWN_AT_FIRST);
   return (
     <div className="flex flex-col gap-3">
@@ -93,7 +102,7 @@ export function AnomalyList({
                   })}
                 </ul>
               )}
-              {(anomaly.why || anomaly.chart_id) && (
+              {(anomaly.why || anomaly.chart_id || newsEnabled) && (
                 <div className="flex flex-wrap gap-x-4 gap-y-1 pl-11">
                   {anomaly.why && onWhy && (
                     <button
@@ -115,6 +124,23 @@ export function AnomalyList({
                       See it on the chart
                     </button>
                   )}
+                  {newsEnabled &&
+                    anomaly.verdict !== "data_problem" &&
+                    !newsFor.has(anomaly.id) && (
+                      <button
+                        type="button"
+                        onClick={() => askNews(anomaly.id)}
+                        className="inline-flex items-center gap-1 text-sm font-semibold text-chart-blue underline-offset-4 hover:underline"
+                      >
+                        <Newspaper aria-hidden className="size-4" />
+                        News from around then
+                      </button>
+                    )}
+                </div>
+              )}
+              {newsFor.has(anomaly.id) && (
+                <div className="pl-11">
+                  <NewsPanel sessionId={sessionId} anomaly={anomaly} />
                 </div>
               )}
             </li>

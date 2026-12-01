@@ -437,7 +437,9 @@ def _check_spread(inputs: Inputs, found: Found) -> AnomalyCheck | None:
         level = f"It was {format_percent(pct)} {'above' if pct > 0 else 'below'} its usual level."
     else:
         level = f"{m.fmt(actual_lead)}, where there is usually almost nothing."
-    return AnomalyCheck(kind="concentrated", verdict="real", text=f"Mostly {lead}: {part}. {level}")
+    return AnomalyCheck(
+        kind="concentrated", verdict="real", text=f"Mostly {lead}: {part}. {level}", focus=str(lead)
+    )
 
 
 # --- the cards -----------------------------------------------------------------------------
@@ -556,6 +558,7 @@ def build_anomalies(inputs: Inputs, profile: dict, region: str | None) -> list[A
                 verdict=verdict,
                 checks=checks,
                 why=_why(inputs, f, rows),
+                focus=next((c.focus for c in checks if c.focus and c.focus != "Not given"), None),
             )
         )
     return cards

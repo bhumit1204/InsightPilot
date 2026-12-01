@@ -27,6 +27,8 @@ export const queryKeys = {
   analysis: (id: string) => ["session", id, "analysis"] as const,
   view: (id: string, view: ViewParams) => ["session", id, "analysis", view] as const,
   questions: (id: string) => ["session", id, "questions"] as const,
+  news: (id: string, start: string, end: string, focus?: string | null) =>
+    ["session", id, "news", start, end, focus ?? ""] as const,
 };
 
 const path = (sessionId: string) => ({ params: { path: { session_id: sessionId } } });
@@ -132,6 +134,34 @@ export function useQuestions(sessionId: string) {
   return useQuery({
     queryKey: queryKeys.questions(sessionId),
     queryFn: () => unwrap(api.GET("/api/sessions/{session_id}/questions", path(sessionId))),
+  });
+}
+
+/**
+ * Headlines from around an unusual stretch. Only fetched when asked for (enabled), since
+ * the free news services allow a limited number of searches a day.
+ */
+export function useNews(
+  sessionId: string,
+  start: string,
+  end: string,
+  focus: string | null | undefined,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: queryKeys.news(sessionId, start, end, focus),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/sessions/{session_id}/news", {
+          params: {
+            path: { session_id: sessionId },
+            query: { start, end, ...(focus ? { focus } : {}) },
+          },
+        }),
+      ),
+    enabled,
+    staleTime: Infinity, // news about the past does not change
+    retry: false,
   });
 }
 

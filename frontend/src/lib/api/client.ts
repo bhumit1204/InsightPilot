@@ -27,6 +27,7 @@ export type ChartSpec = Schemas["ChartSpec"];
 export type ChartSeries = Schemas["ChartSeries"];
 export type InsightCard = Schemas["InsightCard"];
 export type Anomaly = Schemas["Anomaly"];
+export type NewsResult = Schemas["NewsResult"];
 export type ValueFormat = Schemas["ValueFormat"];
 export type ViewState = Schemas["ViewState"];
 export type Controls = Schemas["Controls"];
