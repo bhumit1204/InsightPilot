@@ -1,19 +1,42 @@
+import asyncio
 import logging
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import __version__
 from app.api import health, samples, sessions
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import setup_logging
+from app.services import storage
 
 settings = get_settings()
 setup_logging(settings.log_level)
 logger = logging.getLogger("insightpilot")
 
-app = FastAPI(title=settings.app_name, version="0.1.0")
+CLEANUP_EVERY_SECONDS = 60 * 60
+
+
+async def delete_old_uploads() -> None:
+    """Every hour, delete uploads older than SESSION_TTL_HOURS (24 by default)."""
+    while True:
+        deleted = await asyncio.to_thread(storage.delete_expired)
+        if deleted:
+            logger.info("Deleted %s expired upload(s)", deleted)
+        await asyncio.sleep(CLEANUP_EVERY_SECONDS)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    task = asyncio.create_task(delete_old_uploads())
+    yield
+    task.cancel()
+
+
+app = FastAPI(title=settings.app_name, version=__version__, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

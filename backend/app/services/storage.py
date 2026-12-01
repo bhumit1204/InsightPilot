@@ -2,6 +2,7 @@ import json
 import re
 import shutil
 import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -46,7 +47,44 @@ def get_existing_session(session_id: str) -> Path:
     path = session_dir(session_id)
     if not path.is_dir():
         raise AppError("SESSION_NOT_FOUND", "Session not found or expired.", 404)
+    if is_expired(path):
+        shutil.rmtree(path, ignore_errors=True)
+        raise AppError("SESSION_NOT_FOUND", "Session not found or expired.", 404)
     return path
+
+
+def _created_at(folder: Path) -> datetime:
+    """When the upload was made: from its metadata, else from the folder itself."""
+    try:
+        metadata = json.loads((folder / "metadata.json").read_text(encoding="utf-8"))
+        return datetime.fromisoformat(metadata["created_at"])
+    except (OSError, ValueError, KeyError):
+        return datetime.fromtimestamp(folder.stat().st_mtime, UTC)
+
+
+def is_expired(folder: Path, now: datetime | None = None) -> bool:
+    ttl = get_settings().session_ttl_hours
+    if ttl <= 0:
+        return False
+    now = now or datetime.now(UTC)
+    return now - _created_at(folder) > timedelta(hours=ttl)
+
+
+def delete_expired(now: datetime | None = None) -> int:
+    """Delete every upload older than SESSION_TTL_HOURS. Returns how many were deleted."""
+    root = get_settings().storage_dir
+    if not root.is_dir():
+        return 0
+    deleted = 0
+    for folder in root.iterdir():
+        if (
+            folder.is_dir()
+            and SESSION_ID_PATTERN.fullmatch(folder.name)
+            and is_expired(folder, now)
+        ):
+            shutil.rmtree(folder, ignore_errors=True)
+            deleted += 1
+    return deleted
 
 
 def delete_session(session_id: str) -> None:

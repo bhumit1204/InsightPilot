@@ -7,3 +7,5 @@ charset-normalizer==3.5.2
 pyarrow==26.0.0
 holidays==0.109
 httpx==0.28.1
+matplotlib==3.11.2
+reportlab==5.1.3

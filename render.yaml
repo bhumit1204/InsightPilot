@@ -1,0 +1,22 @@
+# Render Blueprint: New > Blueprint in the Render dashboard, then pick this repository.
+services:
+  - type: web
+    name: insightpilot-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Your Vercel address, e.g. https://insightpilot.vercel.app (comma-separate several).
+      - key: ALLOWED_ORIGINS
+        sync: false
+      # Free key from https://open-platform.theguardian.com/access/ (optional).
+      - key: GUARDIAN_API_KEY
+        sync: false
+      # The free plan has 512 MB of memory: keep uploads small.
+      - key: MAX_UPLOAD_MB
+        value: "20"
+      - key: SESSION_TTL_HOURS
+        value: "24"

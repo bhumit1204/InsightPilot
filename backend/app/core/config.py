@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     # Apply safe fixes (removing exact duplicate rows) right after upload; each one can be undone.
     auto_clean: bool = True
     storage_dir: Path = Path("sessions")
+    # Uploads are deleted this many hours after they were made (0 keeps them forever).
+    session_ttl_hours: float = 24
     # Demo datasets shown on the upload page (the repo's samples/ folder by default).
     samples_dir: Path = Path(__file__).resolve().parents[3] / "samples"
 

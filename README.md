@@ -1,10 +1,10 @@
-﻿# InsightPilot
+# InsightPilot
 
 **Upload a CSV, get the story behind your data.**
 
 InsightPilot is a data analyst assistant for small businesses and non-technical teams. Upload any CSV (sales, HR, expenses) and it profiles the data, builds charts, writes plain-language insights, answers your questions, and explains unusual jumps and dips using the data itself and news from that time.
 
-> **Status:** early development. Phases 1–9 of 15 are complete: upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, and finds news from around them. See the [roadmap](#roadmap) for what works today.
+> **Status:** v1.0.0. Upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and puts it all in a PDF. No AI is involved yet; v2 adds it. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ---
 
@@ -53,7 +53,8 @@ InsightPilot is built in two versions.
 | "Why did this change?" driver breakdown | v1 | Done |
 | Anomaly detection with holiday and data-gap checks | v1 | Done |
 | News around each anomaly | v1 | Done |
-| PDF insights report | v1 | Planned |
+| PDF insights report | v1 | Done |
+| Uploads deleted automatically after 24 hours | v1 | Done |
 | Plain-English questions | v2 | Planned |
 | AI-written explanations with sources | v2 | Planned |
 | Market radar: forecast plus news signals | v2 | Planned |
@@ -169,6 +170,28 @@ npm run typecheck
 npm run build
 ```
 
+## Deploy
+
+The frontend goes on [Vercel](https://vercel.com) and the API on [Render](https://render.com), both on free plans. Render's free web services sleep after 15 minutes without visits and take about a minute to wake; the header shows "Waking the server up" meanwhile. Free services have 512 MB of memory, so the blueprint limits uploads to 20 MB.
+
+**1. The API on Render**
+
+1. In Render: **New > Blueprint**, pick this repository. It reads [`render.yaml`](render.yaml) and builds the [`Dockerfile`](Dockerfile).
+2. Fill in the two secret values it asks for:
+   - `ALLOWED_ORIGINS`: your Vercel address, for example `https://insightpilot.vercel.app`
+   - `GUARDIAN_API_KEY`: optional, for news older than three months
+3. When it is live, open `https://<your-service>.onrender.com/api/health`. It should show `{"status":"ok","version":"1.0.0"}`.
+
+**2. The frontend on Vercel**
+
+1. In Vercel: **Add New > Project**, import this repository, and set **Root Directory** to `frontend`.
+2. Add environment variables (they are built into the site, so redeploy after changing them):
+   - `NEXT_PUBLIC_API_URL`: the Render address, for example `https://insightpilot-api.onrender.com`
+   - `NEXT_PUBLIC_MAX_UPLOAD_MB`: `20`, to match the API
+3. Deploy, then put the Vercel address into `ALLOWED_ORIGINS` on Render if you had not yet.
+
+To run the API image locally: `docker build -t insightpilot-api .` then `docker run -p 8000:8000 insightpilot-api`.
+
 ## API
 
 | Method | Endpoint | Description |
@@ -188,6 +211,7 @@ npm run build
 | GET | `/api/sessions/{session_id}/questions` | Ready-made questions that suit the data, and the periods questions can compare |
 | POST | `/api/sessions/{session_id}/ask` | Answer one question (`top`, `growth`, `compare`, `peak` or `why`) with a sentence, the reasons, a chart and follow-up questions |
 | GET | `/api/sessions/{session_id}/news?start=&end=&focus=` | Headlines from around an unusual stretch (cached per session) |
+| GET | `/api/sessions/{session_id}/report.pdf` | The current view as a PDF: findings, unusual days and charts (same parameters as `/analysis`) |
 | GET | `/api/sessions/{session_id}/analysis` | Up to 4 charts and 5 plain-language insights for one view. Optional: `measure`, `how`, `grain`, `start`, `end`, `group`, `filter=column=value` (repeatable). The response lists every sensible choice in `controls` (cached per view; rebuilt after a fix or a context change) |
 
 Example response from `POST /api/sessions`:
@@ -367,6 +391,8 @@ Each upload gets its own folder:
 | `analysis.json` | Charts and insights for the last 20 views, cleared whenever the data or context changes |
 | `news.json` | Headlines already found, so the same search is never repeated |
 
+A folder is deleted `SESSION_TTL_HOURS` (24) hours after the upload: on startup, every hour after that, and whenever an expired session is opened.
+
 All errors use one format:
 
 ```json
@@ -387,8 +413,8 @@ All errors use one format:
 | 7 | "Why did this change?" analysis | v1 | Done |
 | 8 | Anomaly detection and internal checks | v1 | Done |
 | 9 | Keyword news around anomalies | v1 | Done |
-| 10 | Report, deploy and v1 launch | v1 | Next |
-| 11 | LLM adapter and context guess | v2 | |
+| 10 | Report, deploy and v1 launch | v1 | Done |
+| 11 | LLM adapter and context guess | v2 | Next |
 | 12 | Plain-English intent parser | v2 | |
 | 13 | LLM insights and news explanations | v2 | |
 | 14 | Market radar | v2 | |
@@ -398,7 +424,7 @@ All errors use one format:
 
 - **Decide automatically, explain plainly.** The app makes safe choices itself, says what it did, and asks only when it truly cannot tell.
 - **Numbers come from code, not from AI.** Insights and answers are computed with Pandas; language models only interpret and phrase.
-- **Your data stays private.** Raw rows are never sent to an AI provider, and each upload can be deleted at any time. Automatic deletion after 24 hours arrives in Phase 10.
+- **Your data stays private.** Raw rows are never sent to an AI provider or a news service. Each upload can be deleted at any time and is deleted automatically after 24 hours.
 - **Context, not causation.** News is shown as possible context for a change, never as proof of its cause.
 
 ## License

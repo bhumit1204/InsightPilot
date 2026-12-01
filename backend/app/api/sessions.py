@@ -1,8 +1,9 @@
 from datetime import date
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import quote
 
-from fastapi import APIRouter, File, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status
 
 from app.core.config import get_settings
 from app.core.errors import AppError
@@ -14,7 +15,15 @@ from app.models.news import NewsResult
 from app.models.profile import Profile
 from app.models.questions import Answer, Question, QuestionOptions
 from app.models.session import SessionCreated, SessionInfo
-from app.services import analysis_service, cleaning, context_service, news, questions, storage
+from app.services import (
+    analysis_service,
+    cleaning,
+    context_service,
+    news,
+    questions,
+    report,
+    storage,
+)
 from app.services.profile_service import get_profile
 from app.services.session_service import create_session_from_bytes
 
@@ -109,9 +118,7 @@ def confirm_context(session_id: str, update: ContextUpdate) -> ContextResponse:
     )
 
 
-@router.get("/{session_id}/analysis", response_model=Analysis)
-def read_analysis(
-    session_id: str,
+def view_request(
     measure: str | None = None,
     how: str | None = None,
     grain: str | None = None,
@@ -119,21 +126,22 @@ def read_analysis(
     end: str | None = None,
     group: str | None = None,
     filter: Annotated[list[str], Query()] = [],  # noqa: A002, B006 - "region=South"
+) -> analysis_service.ViewRequest:
+    """The view parameters shared by the analysis and the PDF report."""
+    return analysis_service.ViewRequest(
+        measure=measure, how=how, grain=grain, start=start, end=end, group=group, filters=filter
+    )
+
+
+@router.get("/{session_id}/analysis", response_model=Analysis)
+def read_analysis(
+    session_id: str, request: Annotated[analysis_service.ViewRequest, Depends(view_request)]
 ) -> Analysis:
     """Up to four charts and five plain-sentence insights for one view of the data.
 
     Every parameter is optional; the app recommends the rest. `controls` in the response lists
     every choice that makes sense for this data, so the frontend never offers a bad one.
     """
-    request = analysis_service.ViewRequest(
-        measure=measure,
-        how=how,
-        grain=grain,
-        start=start,
-        end=end,
-        group=group,
-        filters=filter,
-    )
     return analysis_service.get_analysis(session_id, request)
 
 
@@ -157,3 +165,21 @@ def news_around(session_id: str, start: date, end: date, focus: str | None = Non
     if end < start:
         raise AppError("INVALID_DATES", "The end date is before the start date.")
     return news.find_news(session_id, start, end, focus)
+
+
+@router.get(
+    "/{session_id}/report.pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}, "description": "The PDF report"}},
+)
+def download_report(
+    session_id: str, request: Annotated[analysis_service.ViewRequest, Depends(view_request)]
+) -> Response:
+    """A PDF of the current view: findings, unusual days and charts. Same parameters as
+    /analysis, so the PDF matches what is on screen."""
+    pdf, filename = report.build_report(session_id, request)
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"},
+    )

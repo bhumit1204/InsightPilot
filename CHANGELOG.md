@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to InsightPilot. Versions follow the phases in the [roadmap](README.md#roadmap).
+
+## 1.0.0: v1 launch
+
+- **PDF report** of the current view: what the data is, what stands out, unusual days and months with their checks, and the charts in the app's colours.
+- **Uploads deleted after 24 hours** (`SESSION_TTL_HOURS`), on startup, hourly, and when an expired one is opened.
+- **Ready to deploy:** a Dockerfile and Render blueprint for the API, Vercel settings for the frontend, and a "Waking the server up" message for free hosting.
+- The API reports its version at `/api/health`.
+
+## 0.9.0: News around unusual dates
+
+- "News from around then" on unusual stretches: The Guardian (archive since 1999, free key) and GDELT (last three months, no key). Only topic words and dates are sent; results are cached.
+
+## 0.8.0: Unusual days and months
+
+- Detection against what was usual around each period, weekday-aware for daily data, with neighbouring periods joined into stretches.
+- Checks for missing records, records added twice, likely typos, holidays and festivals, everything moving together, and one group causing it. Verdicts in words. Unusual months circled on the trend chart.
+
+## 0.7.0: Why did it change?
+
+- A "Why?" on change insights and a "why" question: the change split by group, price against volume, and mix against rate for averages, shown as a waterfall that adds up exactly.
+
+## 0.6.0: Your choices and questions
+
+- A sentence of choices above the charts: measure, how values combine (total, average, typical, latest, worked out from totals, count), time scale, dates, grouping and filters, kept in the web address.
+- Questions answered in one sentence with a chart and follow-ups: top, growth, compare and peak. A short guide for first-time visitors.
+
+## 0.5.0: Charts and insights
+
+- Up to four charts and five plain-sentence insights, chosen by rules from the data.
+
+## 0.4.0: Frontend
+
+- Upload page with samples, automatic tidy-up, a one-sentence summary of the data, light and dark themes.
+
+## 0.3.0: Profiling, cleaning and context
+
+- Column types and roles, quality warnings, one-click fixes with undo, and a guess of what the data is about.
+
+## 0.2.0: Upload and storage
+
+- CSV upload with encoding and delimiter detection, stored per session.
+
+## 0.1.0: Foundations
+
+- FastAPI backend, Next.js frontend, CI, shared error format.
