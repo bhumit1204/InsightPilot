@@ -58,7 +58,7 @@ function lineOption(spec: ChartSpec, colors: ChartColors, wide: boolean): EChart
   return {
     grid: {
       left: 8,
-      right: many && wide ? END_LABEL_SPACE : 16,
+      right: many && wide ? END_LABEL_SPACE : 28,
       top: many ? 40 : 16,
       bottom: 8,
       containLabel: true,
@@ -295,7 +295,14 @@ export function Chart({ spec }: { spec: ChartSpec }) {
         <div ref={holder} style={{ height: chartHeight(spec) }} className="w-full" />
       )}
 
-      {spec.note && <p className="text-xs text-ink-muted">{spec.note}</p>}
+      {(spec.reading || spec.note) && (
+        <div className="flex flex-col gap-0.5 text-xs text-ink-muted">
+          {spec.reading && !showTable && (
+            <p>{spec.reading} Point at or tap the chart to see exact numbers.</p>
+          )}
+          {spec.note && <p>{spec.note}</p>}
+        </div>
+      )}
     </figure>
   );
 }

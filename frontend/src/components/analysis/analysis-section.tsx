@@ -6,6 +6,7 @@ import type { ChartSpec } from "@/lib/api/client";
 import { useAnalysis } from "@/lib/api/hooks";
 
 import { Chart } from "./chart";
+import { FirstTimeTips } from "./first-time-tips";
 import { InsightList } from "./insight-list";
 import { useView } from "./use-view";
 import { ViewControls } from "./view-controls";
@@ -29,7 +30,7 @@ export function AnalysisSection({
   sessionId: string;
   totalRows: number;
 }) {
-  const { view, update, reset, changed } = useView();
+  const { view, update, setView, reset, changed } = useView();
   const analysis = useAnalysis(sessionId, view);
 
   if (analysis.error) {
@@ -44,7 +45,7 @@ export function AnalysisSection({
           </Button>
           {changed && (
             <Button variant="ghost" size="sm" onClick={reset}>
-              Back to recommended
+              Start over
             </Button>
           )}
         </div>
@@ -72,7 +73,7 @@ export function AnalysisSection({
     <ViewControls
       analysis={analysis.data}
       view={view}
-      onChange={update}
+      onChange={(changes, replaceAll) => (replaceAll ? setView(changes) : update(changes))}
       onReset={reset}
       changed={changed}
       totalRows={totalRows}
@@ -96,33 +97,29 @@ export function AnalysisSection({
     );
   }
 
+  const fade = "transition-opacity" + (busy ? " pointer-events-none opacity-50" : "");
   return (
     <section aria-label="Charts and insights" className="flex flex-col gap-8">
-      {controls}
-      <div
-        className={
-          "flex flex-col gap-8 transition-opacity" + (busy ? " pointer-events-none opacity-50" : "")
-        }
-      >
-        {insights.length > 0 && (
-          <div className="flex flex-col gap-3">
-            <h2 className="text-xl font-bold">What stands out</h2>
-            <InsightList insights={insights} />
-          </div>
-        )}
-        {charts.length > 0 && (
-          <div className="flex flex-col gap-3">
-            <h2 className="text-xl font-bold">Charts</h2>
-            <div className="grid items-start gap-4 lg:grid-cols-2">
-              {arrange(charts).map((spec) => (
-                <div key={spec.id} className={spec.kind === "line" ? "lg:col-span-2" : undefined}>
-                  <Chart spec={spec} />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+      <FirstTimeTips />
+      {insights.length > 0 && (
+        <div className={`flex flex-col gap-3 ${fade}`}>
+          <h2 className="text-xl font-bold">What stands out</h2>
+          <InsightList insights={insights} />
+        </div>
+      )}
+      <div className="flex flex-col gap-3">
+        <h2 className="text-xl font-bold">Explore the charts</h2>
+        {controls}
       </div>
+      {charts.length > 0 && (
+        <div className={`grid items-start gap-4 lg:grid-cols-2 ${fade}`}>
+          {arrange(charts).map((spec) => (
+            <div key={spec.id} className={spec.kind === "line" ? "lg:col-span-2" : undefined}>
+              <Chart spec={spec} />
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
