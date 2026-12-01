@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 from typing import Annotated
 
@@ -9,10 +10,11 @@ from app.models.analysis import Analysis
 from app.models.cleaning import CleanLog, CleanRequest, CleanResult
 from app.models.common import ErrorResponse
 from app.models.context import ContextResponse, ContextUpdate
+from app.models.news import NewsResult
 from app.models.profile import Profile
 from app.models.questions import Answer, Question, QuestionOptions
 from app.models.session import SessionCreated, SessionInfo
-from app.services import analysis_service, cleaning, context_service, questions, storage
+from app.services import analysis_service, cleaning, context_service, news, questions, storage
 from app.services.profile_service import get_profile
 from app.services.session_service import create_session_from_bytes
 
@@ -145,3 +147,13 @@ def suggested_questions(session_id: str) -> QuestionOptions:
 def ask(session_id: str, question: Question) -> Answer:
     """Answer one question (top, growth, compare or peak) in a sentence, with a chart."""
     return questions.answer(session_id, question)
+
+
+@router.get("/{session_id}/news", response_model=NewsResult)
+def news_around(session_id: str, start: date, end: date, focus: str | None = None) -> NewsResult:
+    """Headlines from around an unusual stretch. Only a few topic words and the dates are
+    sent to the news services, never the data."""
+    storage.get_existing_session(session_id)
+    if end < start:
+        raise AppError("INVALID_DATES", "The end date is before the start date.")
+    return news.find_news(session_id, start, end, focus)

@@ -223,6 +223,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * News Around
+         * @description Headlines from around an unusual stretch. Only a few topic words and the dates are
+         *     sent to the news services, never the data.
+         */
+        get: operations["news_around_api_sessions__session_id__news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/samples": {
         parameters: {
             query?: never;
@@ -278,6 +299,11 @@ export interface components {
              * @default []
              */
             anomalies: components["schemas"]["Anomaly"][];
+            /**
+             * News Enabled
+             * @default false
+             */
+            news_enabled: boolean;
             view: components["schemas"]["ViewState"];
             controls: components["schemas"]["Controls"];
             /**
@@ -328,6 +354,8 @@ export interface components {
             why?: components["schemas"]["Question"] | null;
             /** Chart Id */
             chart_id?: string | null;
+            /** Focus */
+            focus?: string | null;
         };
         /**
          * AnomalyCheck
@@ -346,6 +374,8 @@ export interface components {
             verdict: "data" | "check" | "real";
             /** Text */
             text: string;
+            /** Focus */
+            focus?: string | null;
         };
         /** Answer */
         Answer: {
@@ -726,6 +756,40 @@ export interface components {
             recommended: boolean;
             /** Reason */
             reason?: string | null;
+        };
+        /** NewsItem */
+        NewsItem: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Source */
+            source: string;
+            /** Published */
+            published: string;
+            /** Snippet */
+            snippet?: string | null;
+        };
+        /** NewsResult */
+        NewsResult: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "none_found" | "unavailable" | "off";
+            /** Message */
+            message?: string | null;
+            /** Searched For */
+            searched_for: string;
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["NewsItem"][];
         };
         /** PeriodOption */
         PeriodOption: {
@@ -1790,6 +1854,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Answer"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    news_around_api_sessions__session_id__news_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+                focus?: string | null;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsResult"];
                 };
             };
             /** @description Bad Request */

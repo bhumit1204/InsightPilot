@@ -112,7 +112,12 @@ export function AnalysisSection({
       )}
       {analysis.data.anomalies.length > 0 && (
         <div className={fade}>
-          <AnomalyList anomalies={analysis.data.anomalies} onWhy={asking.run} />
+          <AnomalyList
+            sessionId={sessionId}
+            anomalies={analysis.data.anomalies}
+            newsEnabled={analysis.data.news_enabled}
+            onWhy={asking.run}
+          />
         </div>
       )}
       <AskSection sessionId={sessionId} controls={analysis.data.controls} asking={asking} />

@@ -4,7 +4,7 @@
 
 InsightPilot is a data analyst assistant for small businesses and non-technical teams. Upload any CSV (sales, HR, expenses) and it profiles the data, builds charts, writes plain-language insights, answers your questions, and explains unusual jumps and dips using the data itself and news from that time.
 
-> **Status:** early development. Phases 1–8 of 15 are complete: upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, and flags unusual days with checks for data problems and likely causes. See the [roadmap](#roadmap) for what works today.
+> **Status:** early development. Phases 1–9 of 15 are complete: upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, and finds news from around them. See the [roadmap](#roadmap) for what works today.
 
 ---
 
@@ -52,7 +52,7 @@ InsightPilot is built in two versions.
 | Sentence-style question builder and suggested questions | v1 | Done |
 | "Why did this change?" driver breakdown | v1 | Done |
 | Anomaly detection with holiday and data-gap checks | v1 | Done |
-| News around each anomaly | v1 | Planned |
+| News around each anomaly | v1 | Done |
 | PDF insights report | v1 | Planned |
 | Plain-English questions | v2 | Planned |
 | AI-written explanations with sources | v2 | Planned |
@@ -187,6 +187,7 @@ npm run build
 | PUT | `/api/sessions/{session_id}/context` | Confirm the context, optionally changing any field |
 | GET | `/api/sessions/{session_id}/questions` | Ready-made questions that suit the data, and the periods questions can compare |
 | POST | `/api/sessions/{session_id}/ask` | Answer one question (`top`, `growth`, `compare`, `peak` or `why`) with a sentence, the reasons, a chart and follow-up questions |
+| GET | `/api/sessions/{session_id}/news?start=&end=&focus=` | Headlines from around an unusual stretch (cached per session) |
 | GET | `/api/sessions/{session_id}/analysis` | Up to 4 charts and 5 plain-language insights for one view. Optional: `measure`, `how`, `grain`, `start`, `end`, `group`, `filter=column=value` (repeatable). The response lists every sensible choice in `controls` (cached per view; rebuilt after a fix or a context change) |
 
 Example response from `POST /api/sessions`:
@@ -337,6 +338,20 @@ Each one is then checked, and gets a verdict in words:
 
 Holidays come from the [`holidays`](https://pypi.org/project/holidays/) package for the region in the context (India, US, UK and others); for "Global" data only Christmas and New Year are used.
 
+### News around unusual dates
+
+Unusual stretches that look real (or unclear) have a **News from around then** button. It searches the days around the stretch (3 days either side) with a few words about what the data is about and where, for example *retail, shopping, consumer, sales in India*, plus the group that caused it when one did.
+
+| Source | Covers | Key |
+| --- | --- | --- |
+| [The Guardian Open Platform](https://open-platform.theguardian.com/access/) | The full archive since 1999 | Free developer key, `GUARDIAN_API_KEY` |
+| [GDELT DOC 2.0](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) | News from around the world, about the last three months | None |
+
+- **Private:** only those words and the dates are sent, never any of the data.
+- **Honest:** headlines are labelled as news from the same days, which may not be the cause.
+- **Cheap:** news is fetched only when someone asks, and cached per session, so the free daily quota lasts.
+- **Safe to fail:** without a key, or if a service is down, the page still works and says why there is no news. Set `NEWS_ENABLED=false` to never contact news services.
+
 ### Session storage
 
 Each upload gets its own folder:
@@ -350,6 +365,7 @@ Each upload gets its own folder:
 | `context.json` | Domain, region, main metric and time grain |
 | `type_overrides.json`, `cleaning_log.json` | Type choices and fixes, made automatically or by the user |
 | `analysis.json` | Charts and insights for the last 20 views, cleared whenever the data or context changes |
+| `news.json` | Headlines already found, so the same search is never repeated |
 
 All errors use one format:
 
@@ -370,8 +386,8 @@ All errors use one format:
 | 6 | Intent engine and question builder | v1 | Done |
 | 7 | "Why did this change?" analysis | v1 | Done |
 | 8 | Anomaly detection and internal checks | v1 | Done |
-| 9 | Keyword news around anomalies | v1 | Next |
-| 10 | Report, deploy and v1 launch | v1 | |
+| 9 | Keyword news around anomalies | v1 | Done |
+| 10 | Report, deploy and v1 launch | v1 | Next |
 | 11 | LLM adapter and context guess | v2 | |
 | 12 | Plain-English intent parser | v2 | |
 | 13 | LLM insights and news explanations | v2 | |

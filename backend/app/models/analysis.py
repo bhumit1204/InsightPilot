@@ -127,6 +127,7 @@ class AnomalyCheck(BaseModel):
     kind: Literal["gap", "duplicates", "outlier_row", "holiday", "widespread", "concentrated"]
     verdict: Literal["data", "check", "real"]  # a data problem, worth checking, or real
     text: str
+    focus: str | None = None  # the group a "concentrated" check names
 
 
 class Anomaly(BaseModel):
@@ -144,12 +145,14 @@ class Anomaly(BaseModel):
     checks: list[AnomalyCheck] = []
     why: Question | None = None
     chart_id: str | None = None  # the chart it is marked on
+    focus: str | None = None  # the group that caused most of it, for a narrower news search
 
 
 class Analysis(BaseModel):
     charts: list[ChartSpec]
     insights: list[InsightCard]
     anomalies: list[Anomaly] = []  # unusual days and months, with checks
+    news_enabled: bool = False  # whether "News from around then" can be offered
     view: ViewState  # what this analysis shows, with the app's choices filled in
     controls: Controls
     notes: list[str] = []  # choices that could not be used, in words
