@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Tailwind skips folders with [brackets] when scanning, so list dynamic routes here. */
+@source "./sessions";
+
 /*
   InsightPilot design tokens.
   The palette borrows from aeronautical navigation charts: chart blue for actions,
@@ -21,6 +24,12 @@
   --caution: #a86a00;
   --danger: #b3261e;
   --focus: #1f5fa8;
+  /* Chart series, in fixed order. Checked for colour-blind separation on this surface. */
+  --series-1: #1f5fa8;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-other: #8a94a6;
   color-scheme: light;
 }
 
@@ -40,6 +49,11 @@
     --caution: #e6b450;
     --danger: #ff8a80;
     --focus: #6fa8ff;
+    --series-1: #5a9af2;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-other: #6b7a92;
     color-scheme: dark;
   }
 }
@@ -58,6 +72,11 @@
   --caution: #e6b450;
   --danger: #ff8a80;
   --focus: #6fa8ff;
+  --series-1: #5a9af2;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-other: #6b7a92;
   color-scheme: dark;
 }
 
@@ -96,4 +115,20 @@ body {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+/* Chart paper: a fine grid with a heavier line every fourth square, like a navigation sheet. */
+.chart-paper {
+  --grid-minor: color-mix(in srgb, var(--rule) 35%, transparent);
+  --grid-major: color-mix(in srgb, var(--rule) 90%, transparent);
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
+  background-size:
+    96px 96px,
+    96px 96px,
+    24px 24px,
+    24px 24px;
+  background-position: -1px -1px;
 }

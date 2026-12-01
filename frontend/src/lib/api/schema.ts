@@ -45,7 +45,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read Session
+         * @description File name, upload time and the original shape of the data.
+         */
+        get: operations["read_session_api_sessions__session_id__get"];
         put?: never;
         post?: never;
         /** Delete Session */
@@ -156,14 +160,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Analysis
+         * @description Up to four charts and five plain-sentence insights about the main number.
+         */
+        get: operations["read_analysis_api_sessions__session_id__analysis_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Samples
+         * @description Demo datasets available on this server.
+         */
+        get: operations["list_samples_api_samples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/samples/{key}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start From Sample
+         * @description Start a new session from a demo dataset, exactly as if it had been uploaded.
+         */
+        post: operations["start_from_sample_api_samples__key__sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Analysis */
+        Analysis: {
+            /** Charts */
+            charts: components["schemas"]["ChartSpec"][];
+            /** Insights */
+            insights: components["schemas"]["InsightCard"][];
+            /** Generated At */
+            generated_at: string;
+        };
         /** Body_create_session_api_sessions_post */
         Body_create_session_api_sessions_post: {
             /** File */
             file: string;
+        };
+        /** ChartSeries */
+        ChartSeries: {
+            /** Name */
+            name: string;
+            /** Values */
+            values: (number | null)[];
+            /**
+             * Other
+             * @default false
+             */
+            other: boolean;
+        };
+        /** ChartSpec */
+        ChartSpec: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "line" | "bar";
+            /** Title */
+            title: string;
+            /** Caption */
+            caption?: string | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Horizontal
+             * @default false
+             */
+            horizontal: boolean;
+            /** Value Label */
+            value_label: string;
+            value_format: components["schemas"]["ValueFormat"];
+            /** Categories */
+            categories: string[];
+            /** Series */
+            series: components["schemas"]["ChartSeries"][];
         };
         /** CleanLog */
         CleanLog: {
@@ -250,7 +363,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "time" | "metric" | "category" | "identifier" | "free_text";
+            role: "time" | "metric" | "category" | "identifier" | "free_text" | "ignored";
             details: components["schemas"]["ColumnDetails"];
             stats: components["schemas"]["ColumnStats"];
         };
@@ -378,6 +491,23 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** InsightCard */
+        InsightCard: {
+            /** Id */
+            id: string;
+            /** Headline */
+            headline: string;
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Direction
+             * @default neutral
+             * @enum {string}
+             */
+            direction: "up" | "down" | "neutral";
+            /** Chart Id */
+            chart_id?: string | null;
+        };
         /** Profile */
         Profile: {
             /** Rows */
@@ -420,6 +550,25 @@ export interface components {
             identifier: string[];
             /** Free Text */
             free_text: string[];
+            /** Ignored */
+            ignored: string[];
+        };
+        /** SampleDataset */
+        SampleDataset: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Filename */
+            filename: string;
+            /** Rows */
+            rows: number;
+            /** Columns */
+            columns: number;
+            /** Size Bytes */
+            size_bytes: number;
         };
         /** SessionCreated */
         SessionCreated: {
@@ -437,6 +586,28 @@ export interface components {
             encoding: string;
             /** Delimiter */
             delimiter: string;
+        };
+        /**
+         * SessionInfo
+         * @description What was uploaded. rows and columns are as uploaded, before any cleaning.
+         */
+        SessionInfo: {
+            /** Session Id */
+            session_id: string;
+            /** Filename */
+            filename: string;
+            /** Rows */
+            rows: number;
+            /** Columns */
+            columns: number;
+            /** Column Names */
+            column_names: string[];
+            /** Encoding */
+            encoding: string;
+            /** Delimiter */
+            delimiter: string;
+            /** Created At */
+            created_at: string;
         };
         /** TimeGap */
         TimeGap: {
@@ -490,6 +661,24 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * ValueFormat
+         * @description How the frontend should write a value: ₹12.3 crore, 4.5 lakh or 3.4 million.
+         */
+        ValueFormat: {
+            /** Currency */
+            currency?: string | null;
+            /**
+             * Indian
+             * @default true
+             */
+            indian: boolean;
+            /**
+             * Average
+             * @default false
+             */
+            average: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -539,6 +728,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionCreated"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_session_api_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionInfo"];
                 };
             };
             /** @description Bad Request */
@@ -1047,6 +1303,142 @@ export interface operations {
             };
             /** @description Unsupported Media Type */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_analysis_api_sessions__session_id__analysis_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Analysis"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_samples_api_samples_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleDataset"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_from_sample_api_samples__key__sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionCreated"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

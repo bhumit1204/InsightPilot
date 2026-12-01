@@ -1,6 +1,3 @@
-import json
-import shutil
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -8,14 +5,15 @@ from fastapi import APIRouter, File, Response, UploadFile, status
 
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.models.analysis import Analysis
 from app.models.cleaning import CleanLog, CleanRequest, CleanResult
 from app.models.common import ErrorResponse
 from app.models.context import ContextResponse, ContextUpdate
 from app.models.profile import Profile
-from app.models.session import SessionCreated
-from app.services import cleaning, context_service, storage
-from app.services.csv_reader import read_csv_bytes
+from app.models.session import SessionCreated, SessionInfo
+from app.services import analysis_service, cleaning, context_service, storage
 from app.services.profile_service import get_profile
+from app.services.session_service import create_session_from_bytes
 
 # Every route can fail with the shared error format; listing it gives the frontend its type.
 ERRORS = {
@@ -47,29 +45,17 @@ def read_upload(file: UploadFile) -> bytes:
 @router.post("", response_model=SessionCreated, status_code=status.HTTP_201_CREATED)
 def create_session(file: Annotated[UploadFile, File()]) -> SessionCreated:
     raw = read_upload(file)
-    result = read_csv_bytes(raw)  # raises a clear AppError for bad files
+    return create_session_from_bytes(raw, Path(file.filename or "data.csv").name)
 
-    session_id, path = storage.create_session()
-    try:
-        (path / storage.RAW_FILE).write_bytes(raw)
-        storage.save_dataframe(result.df, path)
 
-        summary = SessionCreated(
-            session_id=session_id,
-            filename=Path(file.filename or "data.csv").name,
-            rows=len(result.df),
-            columns=result.df.shape[1],
-            column_names=list(result.df.columns),
-            encoding=result.encoding,
-            delimiter=result.delimiter,
-        )
-        metadata = summary.model_dump() | {"created_at": datetime.now(UTC).isoformat()}
-        (path / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-    except Exception:
-        shutil.rmtree(path, ignore_errors=True)  # never leave half-written sessions behind
-        raise
-
-    return summary
+@router.get("/{session_id}", response_model=SessionInfo)
+def read_session(session_id: str) -> SessionInfo:
+    """File name, upload time and the original shape of the data."""
+    storage.get_existing_session(session_id)
+    metadata = storage.read_json(session_id, "metadata.json")
+    if metadata is None:
+        raise AppError("SESSION_NOT_FOUND", "Session not found or expired.", 404)
+    return SessionInfo(**metadata)
 
 
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -118,3 +104,9 @@ def confirm_context(session_id: str, update: ContextUpdate) -> ContextResponse:
         context=context_service.update_context(session_id, update),
         options=context_service.get_options(session_id),
     )
+
+
+@router.get("/{session_id}/analysis", response_model=Analysis)
+def read_analysis(session_id: str) -> Analysis:
+    """Up to four charts and five plain-sentence insights about the main number."""
+    return analysis_service.get_analysis(session_id)

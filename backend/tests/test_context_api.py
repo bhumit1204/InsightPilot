@@ -93,3 +93,19 @@ def test_context_regenerates_after_metric_column_is_dropped():
         f"/api/sessions/{session_id}/clean", json={"action": "drop_column", "column": "amount"}
     )
     assert get_context(session_id)["primary_metric"] is None
+
+
+def test_codes_and_coordinates_are_not_the_main_metric():
+    csv = b"county,lat,lon,store_sales\n7,36.3,-94.1,120\n9,36.2,-93.1,80\n12,35.1,-92.4,95\n"
+    context = get_context(upload(csv, "stores.csv"))
+    assert context["primary_metric"] == "store_sales"
+
+
+def test_no_main_metric_when_only_codes():
+    csv = b"store,county,lat,lon\nA,7,36.3,-94.1\nB,9,36.2,-93.1\nC,12,35.1,-92.4\n"
+    assert get_context(upload(csv, "stores.csv"))["primary_metric"] is None
+
+
+def test_several_currencies_mean_global():
+    csv = b"role,salary,currency\nA,100,USD\nB,90,EUR\nC,5000000,INR\n"
+    assert get_context(upload(csv, "salaries.csv"))["region"] == "Global"

@@ -16,10 +16,13 @@ import {
 /** One place for cache keys, so updates and invalidations always hit the right entry. */
 export const queryKeys = {
   health: ["health"] as const,
+  samples: ["samples"] as const,
   session: (id: string) => ["session", id] as const,
+  info: (id: string) => ["session", id, "info"] as const,
   profile: (id: string) => ["session", id, "profile"] as const,
   context: (id: string) => ["session", id, "context"] as const,
   cleanLog: (id: string) => ["session", id, "clean-log"] as const,
+  analysis: (id: string) => ["session", id, "analysis"] as const,
 };
 
 const path = (sessionId: string) => ({ params: { path: { session_id: sessionId } } });
@@ -33,6 +36,21 @@ export function useHealth() {
   });
 }
 
+export function useSamples() {
+  return useQuery({
+    queryKey: queryKeys.samples,
+    queryFn: () => unwrap(api.GET("/api/samples")),
+    staleTime: Infinity, // the list only changes when the server is redeployed
+  });
+}
+
+export function useStartFromSample() {
+  return useMutation({
+    mutationFn: (key: string) =>
+      unwrap(api.POST("/api/samples/{key}/sessions", { params: { path: { key } } })),
+  });
+}
+
 export function useUploadCsv() {
   const [progress, setProgress] = useState(0);
   const mutation = useMutation({
@@ -42,6 +60,14 @@ export function useUploadCsv() {
     },
   });
   return { ...mutation, progress };
+}
+
+export function useSessionInfo(sessionId: string) {
+  return useQuery({
+    queryKey: queryKeys.info(sessionId),
+    queryFn: () => unwrap(api.GET("/api/sessions/{session_id}", path(sessionId))),
+    staleTime: Infinity, // never changes after upload
+  });
 }
 
 export function useProfile(sessionId: string) {
@@ -65,13 +91,26 @@ export function useCleanLog(sessionId: string) {
   });
 }
 
-/** After the data changes, the context may change too (for example, a dropped metric). */
+/** Charts and insights, worked out on the server from the tidied data and its context. */
+export function useAnalysis(sessionId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.analysis(sessionId),
+    queryFn: () => unwrap(api.GET("/api/sessions/{session_id}/analysis", path(sessionId))),
+    enabled,
+  });
+}
+
+/**
+ * After the data changes, the context may change too (for example, a dropped metric),
+ * and the charts are rebuilt from the new data.
+ */
 function useRefreshAfterCleaning(sessionId: string) {
   const client = useQueryClient();
   return (profile: Profile) => {
     client.setQueryData(queryKeys.profile(sessionId), profile);
     void client.invalidateQueries({ queryKey: queryKeys.context(sessionId) });
     void client.invalidateQueries({ queryKey: queryKeys.cleanLog(sessionId) });
+    void client.invalidateQueries({ queryKey: queryKeys.analysis(sessionId) });
   };
 }
 
@@ -99,6 +138,8 @@ export function useConfirmContext(sessionId: string) {
       unwrap(api.PUT("/api/sessions/{session_id}/context", { ...path(sessionId), body: update })),
     onSuccess: (response: ContextResponse) => {
       client.setQueryData(queryKeys.context(sessionId), response);
+      // A new main measure or region changes every chart.
+      void client.invalidateQueries({ queryKey: queryKeys.analysis(sessionId) });
     },
   });
 }

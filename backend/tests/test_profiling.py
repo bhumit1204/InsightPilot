@@ -83,3 +83,38 @@ def test_hr_sample_profile():
     assert 2 <= rating["missing_pct"] <= 6
     exit_date = column(profile, "exit_date")["stats"]
     assert exit_date["missing_pct"] > 50
+
+
+def test_constant_columns_are_ignored():
+    df = pd.DataFrame({"store": ["A"] * 4, "sales": [1, 2, 3, 4], "region": list("NSNE")})
+    profile, _ = build_profile(df)
+    assert profile["roles"]["ignored"] == ["store"]
+    assert column(profile, "store")["role"] == "ignored"
+    assert "CONSTANT_COLUMN" in {w["code"] for w in profile["warnings"]}
+
+
+def test_ids_codes_and_calendar_parts():
+    df = pd.DataFrame(
+        {
+            "PassengerId": [1, 2, 3, 4],
+            "Provider Id": [10, 10, 11, 11],
+            "ZIPCODE": [72756, 72601, 72756, 72601],
+            "MONTH": [1, 2, 3, 4],
+            "sales": [5.0, 6.5, 7.0, 8.2],
+        }
+    )
+    profile, _ = build_profile(df)
+    assert set(profile["roles"]["identifier"]) == {"PassengerId", "Provider Id", "ZIPCODE"}
+    assert profile["roles"]["category"] == ["MONTH"]
+    assert profile["roles"]["metric"] == ["sales"]
+
+
+def test_hourly_readings():
+    df = pd.DataFrame(
+        {
+            "timestamp": [f"2024-05-01 {h:02d}:00:00" for h in range(10, 16)],
+            "temp": [31.5, 32.1, 33.0, 33.4, 33.9, 34.0],
+        }
+    )
+    profile, _ = build_profile(df)
+    assert profile["time"]["grain"] == "hourly"
