@@ -16,12 +16,19 @@ function summary(column: ColumnProfile): string {
     const median = stats.median != null ? `, median ${formatValue(stats.median)}` : "";
     return `${formatValue(stats.min)} to ${formatValue(stats.max)}${median}`;
   }
-  if (column.type === "datetime" && typeof stats.min === "string" && typeof stats.max === "string") {
+  if (
+    column.type === "datetime" &&
+    typeof stats.min === "string" &&
+    typeof stats.max === "string"
+  ) {
     if (column.details.from_year) return `${stats.min.slice(0, 4)} to ${stats.max.slice(0, 4)}`;
     return `${formatDate(stats.min)} to ${formatDate(stats.max)}`;
   }
   if (stats.top_values?.length) {
-    const top = stats.top_values.slice(0, 3).map((v) => v.value).join(", ");
+    const top = stats.top_values
+      .slice(0, 3)
+      .map((v) => v.value)
+      .join(", ");
     const more = stats.unique > 3 ? ` and ${formatNumber(stats.unique - 3)} more` : "";
     return `${top}${more}`;
   }
@@ -76,18 +83,34 @@ function MissingBar({ pct }: { pct: number }) {
   );
 }
 
-export function ColumnTable({ sessionId, columns }: { sessionId: string; columns: ColumnProfile[] }) {
+export function ColumnTable({
+  sessionId,
+  columns,
+}: {
+  sessionId: string;
+  columns: ColumnProfile[];
+}) {
   return (
     <div className="flex flex-col gap-2">
       <div className="overflow-x-auto border-y border-rule">
         <table className="w-full min-w-[760px] text-left">
           <thead className="text-sm text-ink-muted">
             <tr className="border-b border-rule">
-              <th scope="col" className="py-2 pr-4 font-semibold">Column</th>
-              <th scope="col" className="py-2 pr-4 font-semibold">Type</th>
-              <th scope="col" className="py-2 pr-4 font-semibold">Used as</th>
-              <th scope="col" className="py-2 pr-4 font-semibold">Empty</th>
-              <th scope="col" className="py-2 font-semibold">Values</th>
+              <th scope="col" className="py-2 pr-4 font-semibold">
+                Column
+              </th>
+              <th scope="col" className="py-2 pr-4 font-semibold">
+                Type
+              </th>
+              <th scope="col" className="py-2 pr-4 font-semibold">
+                Used as
+              </th>
+              <th scope="col" className="py-2 pr-4 font-semibold">
+                Empty
+              </th>
+              <th scope="col" className="py-2 font-semibold">
+                Values
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-rule">
@@ -99,7 +122,9 @@ export function ColumnTable({ sessionId, columns }: { sessionId: string; columns
                     <div className="flex flex-col gap-1">
                       <span>{humanizeColumn(column.name)}</span>
                       {humanizeColumn(column.name).toLowerCase() !== column.name.toLowerCase() && (
-                        <span className="text-xs font-normal break-all text-ink-muted">{column.name}</span>
+                        <span className="text-xs font-normal break-all text-ink-muted">
+                          {column.name}
+                        </span>
                       )}
                       <span className="flex flex-wrap gap-1">
                         {column.details.currency && <Badge>Currency</Badge>}

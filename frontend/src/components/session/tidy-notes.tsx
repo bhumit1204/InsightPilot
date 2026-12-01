@@ -31,7 +31,9 @@ function describeFix(fix: Record<string, unknown>): string {
       return `Removed the ${column} column.`;
     case "set_type": {
       if (fix.type === "datetime" && typeof fix.date_format === "string") {
-        const order = fix.date_format.startsWith("%m") ? "month first (MM/DD)" : "day first (DD/MM)";
+        const order = fix.date_format.startsWith("%m")
+          ? "month first (MM/DD)"
+          : "day first (DD/MM)";
         return `Reading dates in ${column} as ${order}.`;
       }
       const kind = { numeric: "numbers", datetime: "dates", boolean: "yes / no", text: "text" }[
@@ -75,7 +77,12 @@ function notesFromProfile(profile: Profile): Note[] {
           text: `Reading dates in ${label} as day first (DD/MM), for example 03/04 as 3 April.`,
           action: {
             label: "Use month first",
-            request: { action: "set_type", column: name, type: "datetime", date_format: monthFirst },
+            request: {
+              action: "set_type",
+              column: name,
+              type: "datetime",
+              date_format: monthFirst,
+            },
           },
         });
         break;
@@ -111,7 +118,11 @@ function notesFromProfile(profile: Profile): Note[] {
         const gaps = profile.time?.gaps ?? [];
         const listed = gaps
           .slice(0, 3)
-          .map((g) => (g.start === g.end ? formatDate(g.start) : `${formatDate(g.start)} to ${formatDate(g.end)}`));
+          .map((g) =>
+            g.start === g.end
+              ? formatDate(g.start)
+              : `${formatDate(g.start)} to ${formatDate(g.end)}`,
+          );
         if (listed.length) {
           notes.push({
             key: warning.code,
@@ -146,7 +157,12 @@ export function TidyNotes({ sessionId, profile }: { sessionId: string; profile: 
           We checked your data
         </h2>
         {fixes.length > 0 && (
-          <Button size="sm" variant="ghost" disabled={reset.isPending} onClick={() => reset.mutate()}>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={reset.isPending}
+            onClick={() => reset.mutate()}
+          >
             {reset.isPending ? "Undoing…" : "Undo changes"}
           </Button>
         )}

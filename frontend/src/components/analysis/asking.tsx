@@ -1,0 +1,213 @@
+"use client";
+
+import { LoaderCircle, MessagesSquare, X } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import type { Answer, Question } from "@/lib/api/client";
+import { useAsk } from "@/lib/api/hooks";
+
+import { AnswerCard } from "./ask-parts";
+
+export type Asked = { id: number; question: Question; answer?: Answer; error?: string };
+
+type Asking = {
+  thread: Asked[]; // newest first
+  busy: boolean;
+  /** Ask a question. Outside the Ask page the answer opens in a side panel, next to the page. */
+  ask: (question: Question) => void;
+  remove: (id: number) => void;
+};
+
+const AskingContext = createContext<Asking | null>(null);
+
+export function useAsking(): Asking {
+  const value = useContext(AskingContext);
+  if (!value) throw new Error("useAsking must be used inside AskingProvider");
+  return value;
+}
+
+/**
+ * One place for every question asked about this file: from a "Why?" on any page, from the
+ * Ask page, or from a follow-up. All answers are kept in one list, so nothing asked is lost.
+ */
+export function AskingProvider({
+  sessionId,
+  children,
+}: {
+  sessionId: string;
+  children: ReactNode;
+}) {
+  const mutation = useAsk(sessionId);
+  const pathname = usePathname();
+  const onAskPage = pathname.endsWith("/ask");
+  const [thread, setThread] = useState<Asked[]>([]);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const nextId = useRef(1);
+
+  const ask = useCallback(
+    (question: Question) => {
+      const id = nextId.current++;
+      setThread((current) => [{ id, question }, ...current]);
+      if (!onAskPage) setPanelOpen(true);
+      // mutateAsync, not mutate: each question gets its own answer even when several are
+      // asked before the first comes back.
+      mutation
+        .mutateAsync(question)
+        .then((answer) =>
+          setThread((current) => current.map((a) => (a.id === id ? { ...a, answer } : a))),
+        )
+        .catch((error: Error) =>
+          setThread((current) =>
+            current.map((a) => (a.id === id ? { ...a, error: error.message } : a)),
+          ),
+        );
+    },
+    [mutation, onAskPage],
+  );
+
+  const remove = useCallback(
+    (id: number) => setThread((current) => current.filter((a) => a.id !== id)),
+    [],
+  );
+
+  const value = useMemo(
+    () => ({ thread, busy: mutation.isPending, ask, remove }),
+    [thread, mutation.isPending, ask, remove],
+  );
+
+  return (
+    <AskingContext.Provider value={value}>
+      {children}
+      {panelOpen && !onAskPage && thread[0] && (
+        <AnswerPanel
+          sessionId={sessionId}
+          asked={thread[0]}
+          count={thread.length}
+          onAsk={ask}
+          onClose={() => setPanelOpen(false)}
+        />
+      )}
+    </AskingContext.Provider>
+  );
+}
+
+/** One answer, or its loading or error state. */
+export function AskedAnswer({
+  asked,
+  onAsk,
+  onClose,
+  busy,
+}: {
+  asked: Asked;
+  onAsk: (question: Question) => void;
+  onClose?: () => void;
+  busy: boolean;
+}) {
+  if (asked.error) {
+    return (
+      <div className="flex items-start justify-between gap-3 rounded-lg border border-rule bg-surface p-4">
+        <p role="alert" className="text-ink-muted">
+          {asked.error}
+        </p>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Remove"
+            className="rounded-md p-1.5 text-ink-muted hover:bg-terrain hover:text-ink"
+          >
+            <X aria-hidden className="size-4" />
+          </button>
+        )}
+      </div>
+    );
+  }
+  if (!asked.answer) {
+    return (
+      <p className="flex items-center gap-2 rounded-lg border border-rule bg-surface p-4 font-semibold text-chart-blue">
+        <LoaderCircle aria-hidden className="size-4 animate-spin" />
+        Working it out…
+      </p>
+    );
+  }
+  return <AnswerCard answer={asked.answer} onAsk={onAsk} onClose={onClose} busy={busy} />;
+}
+
+/** The answer slides in beside the page, so people keep their place. */
+function AnswerPanel({
+  sessionId,
+  asked,
+  count,
+  onAsk,
+  onClose,
+}: {
+  sessionId: string;
+  asked: Asked;
+  count: number;
+  onAsk: (question: Question) => void;
+  onClose: () => void;
+}) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end">
+      <button
+        type="button"
+        aria-label="Close the answer"
+        tabIndex={-1}
+        onClick={onClose}
+        className="absolute inset-0 bg-ink/30"
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="Answer"
+        className="relative flex h-full w-full max-w-xl flex-col gap-4 overflow-y-auto bg-paper p-4 shadow-2xl sm:p-6"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">Answer</h2>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-ink-muted hover:bg-terrain hover:text-ink"
+          >
+            <X aria-hidden className="size-4" />
+            Close
+          </button>
+        </div>
+        <AskedAnswer asked={asked} onAsk={onAsk} busy={!asked.answer && !asked.error} />
+        {count > 1 && (
+          <Link
+            href={`/sessions/${sessionId}/ask`}
+            onClick={onClose}
+            className="inline-flex items-center gap-2 self-start text-sm font-semibold text-chart-blue underline-offset-4 hover:underline"
+          >
+            <MessagesSquare aria-hidden className="size-4" />
+            See all {count} answers on the Ask page
+          </Link>
+        )}
+      </aside>
+    </div>
+  );
+}

@@ -8,13 +8,13 @@ const STORAGE_KEY = "insightpilot-tips-seen";
 const TIPS = [
   {
     icon: Sparkles,
-    title: "Start with the findings",
-    text: "The cards under “What stands out” are the most important things in your data, in plain words.",
+    title: "Start here",
+    text: "“What stands out” lists the most important things in your data, in plain words. Tap “Why?” to see what caused a change.",
   },
   {
     icon: Lightbulb,
-    title: "Ask a question",
-    text: "Tap a ready-made question for a one-line answer and a chart. Tap any blue word to change it.",
+    title: "Explore and Ask",
+    text: "The Explore tab has all the charts and the choices behind them. The Ask tab answers questions in one line.",
   },
   {
     icon: MousePointerClick,
