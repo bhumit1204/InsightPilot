@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { ChartSpec } from "@/lib/api/client";
 import { useAnalysis } from "@/lib/api/hooks";
 
+import { AskSection } from "./ask-section";
 import { Chart } from "./chart";
 import { FirstTimeTips } from "./first-time-tips";
 import { InsightList } from "./insight-list";
@@ -107,6 +108,7 @@ export function AnalysisSection({
           <InsightList insights={insights} />
         </div>
       )}
+      <AskSection sessionId={sessionId} controls={analysis.data.controls} />
       <div className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">Explore the charts</h2>
         {controls}

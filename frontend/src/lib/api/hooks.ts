@@ -9,6 +9,7 @@ import {
   type ContextResponse,
   type ContextUpdate,
   type Profile,
+  type Question,
   unwrap,
   type ViewParams,
   uploadCsv,
@@ -25,6 +26,7 @@ export const queryKeys = {
   cleanLog: (id: string) => ["session", id, "clean-log"] as const,
   analysis: (id: string) => ["session", id, "analysis"] as const,
   view: (id: string, view: ViewParams) => ["session", id, "analysis", view] as const,
+  questions: (id: string) => ["session", id, "questions"] as const,
 };
 
 const path = (sessionId: string) => ({ params: { path: { session_id: sessionId } } });
@@ -121,7 +123,24 @@ function useRefreshAfterCleaning(sessionId: string) {
     void client.invalidateQueries({ queryKey: queryKeys.context(sessionId) });
     void client.invalidateQueries({ queryKey: queryKeys.cleanLog(sessionId) });
     void client.invalidateQueries({ queryKey: queryKeys.analysis(sessionId) });
+    void client.invalidateQueries({ queryKey: queryKeys.questions(sessionId) });
   };
+}
+
+/** Ready-made questions for this data, and the periods questions can compare. */
+export function useQuestions(sessionId: string) {
+  return useQuery({
+    queryKey: queryKeys.questions(sessionId),
+    queryFn: () => unwrap(api.GET("/api/sessions/{session_id}/questions", path(sessionId))),
+  });
+}
+
+/** Ask one question; the answer is a sentence and a chart. */
+export function useAsk(sessionId: string) {
+  return useMutation({
+    mutationFn: (question: Question) =>
+      unwrap(api.POST("/api/sessions/{session_id}/ask", { ...path(sessionId), body: question })),
+  });
 }
 
 export function useApplyFix(sessionId: string) {
@@ -150,6 +169,7 @@ export function useConfirmContext(sessionId: string) {
       client.setQueryData(queryKeys.context(sessionId), response);
       // A new main measure or region changes every chart.
       void client.invalidateQueries({ queryKey: queryKeys.analysis(sessionId) });
+      void client.invalidateQueries({ queryKey: queryKeys.questions(sessionId) });
     },
   });
 }

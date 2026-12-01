@@ -4,7 +4,7 @@
 
 InsightPilot is a data analyst assistant for small businesses and non-technical teams. Upload any CSV (sales, HR, expenses) and it profiles the data, builds charts, writes plain-language insights, answers your questions, and explains unusual jumps and dips using the data itself and news from that time.
 
-> **Status:** early development. Phases 1–5 of 15 are complete: upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, describes it in one plain sentence, and shows the charts and findings that matter. See the [roadmap](#roadmap) for what works today.
+> **Status:** early development. Phases 1–6 of 15 are complete: upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, and answers everyday questions in one sentence. See the [roadmap](#roadmap) for what works today.
 
 ---
 
@@ -49,7 +49,7 @@ InsightPilot is built in two versions.
 | Web app: drag-and-drop upload, sample datasets, light and dark themes | v1 | Done |
 | Automatic tidy-up with undo, and a one-sentence summary of the data | v1 | Done |
 | Auto-generated charts and rule-based insights | v1 | Done |
-| Sentence-style question builder and suggested questions | v1 | In progress: view controls done |
+| Sentence-style question builder and suggested questions | v1 | Done |
 | "Why did this change?" driver breakdown | v1 | Planned |
 | Anomaly detection with holiday and data-gap checks | v1 | Planned |
 | News around each anomaly | v1 | Planned |
@@ -185,6 +185,8 @@ npm run build
 | POST | `/api/sessions/{session_id}/clean/reset` | Undo all fixes and rebuild from the original upload |
 | GET | `/api/sessions/{session_id}/context` | Guessed domain, region, main metric and time grain, with the options for each field |
 | PUT | `/api/sessions/{session_id}/context` | Confirm the context, optionally changing any field |
+| GET | `/api/sessions/{session_id}/questions` | Ready-made questions that suit the data, and the periods questions can compare |
+| POST | `/api/sessions/{session_id}/ask` | Answer one question (`top`, `growth`, `compare` or `peak`) with a sentence, a chart and follow-up questions |
 | GET | `/api/sessions/{session_id}/analysis` | Up to 4 charts and 5 plain-language insights for one view. Optional: `measure`, `how`, `grain`, `start`, `end`, `group`, `filter=column=value` (repeatable). The response lists every sensible choice in `controls` (cached per view; rebuilt after a fix or a context change) |
 
 Example response from `POST /api/sessions`:
@@ -295,6 +297,19 @@ Above the charts, one sentence shows what they are about, and every part of it c
 - **Dates, grouping and filters:** quick ranges (last 12 months, last full year), any category to split by, and "only include" filters.
 - **In the web address:** a view survives a refresh, can be shared as a link, and Back undoes a change. "Back to recommended" clears every choice.
 
+### Questions
+
+Four kinds of question cover most of what people ask a sales or expenses sheet. Each one is answered by rules in one sentence, with a chart and follow-up questions:
+
+| Kind | Example | Example answer |
+| --- | --- | --- |
+| `top` | Which region has the most revenue in 2025? | South has the most revenue (INR) in 2025: ₹32.3 crore. That is 29% of the total. |
+| `growth` | Which category grew the most from 2024 to 2025? | Home & Kitchen grew the most from 2024 to 2025: up 5.5%. |
+| `compare` | How did 2025 compare with 2024? | Revenue (INR) was ₹112 crore in 2025, up 3.7% from ₹108 crore in 2024. |
+| `peak` | When was revenue lowest? | Revenue (INR) was lowest in May 2020: ₹1.8 crore. |
+
+Periods are complete years when there are two or more, otherwise quarters or months. People can tap a suggested question or build their own from dropdowns.
+
 ### Session storage
 
 Each upload gets its own folder:
@@ -325,8 +340,8 @@ All errors use one format:
 | 3 | Profiling, cleaning and rule-based context | v1 | Done |
 | 4 | Frontend foundations | v1 | Done |
 | 5 | Charts and template insights | v1 | Done |
-| 6 | Intent engine and question builder | v1 | In progress: view controls done |
-| 7 | "Why did this change?" analysis | v1 | |
+| 6 | Intent engine and question builder | v1 | Done |
+| 7 | "Why did this change?" analysis | v1 | Next |
 | 8 | Anomaly detection and internal checks | v1 | |
 | 9 | Keyword news around anomalies | v1 | |
 | 10 | Report, deploy and v1 launch | v1 | |

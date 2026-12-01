@@ -10,8 +10,9 @@ from app.models.cleaning import CleanLog, CleanRequest, CleanResult
 from app.models.common import ErrorResponse
 from app.models.context import ContextResponse, ContextUpdate
 from app.models.profile import Profile
+from app.models.questions import Answer, Question, QuestionOptions
 from app.models.session import SessionCreated, SessionInfo
-from app.services import analysis_service, cleaning, context_service, storage
+from app.services import analysis_service, cleaning, context_service, questions, storage
 from app.services.profile_service import get_profile
 from app.services.session_service import create_session_from_bytes
 
@@ -132,3 +133,15 @@ def read_analysis(
         filters=filter,
     )
     return analysis_service.get_analysis(session_id, request)
+
+
+@router.get("/{session_id}/questions", response_model=QuestionOptions)
+def suggested_questions(session_id: str) -> QuestionOptions:
+    """Ready-made questions that suit this data, and the periods questions can compare."""
+    return questions.options(session_id)
+
+
+@router.post("/{session_id}/ask", response_model=Answer)
+def ask(session_id: str, question: Question) -> Answer:
+    """Answer one question (top, growth, compare or peak) in a sentence, with a chart."""
+    return questions.answer(session_id, question)

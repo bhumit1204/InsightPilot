@@ -13,8 +13,8 @@ const TIPS = [
   },
   {
     icon: Lightbulb,
-    title: "Ask a quick question",
-    text: "Tap a question like “Compare by region”, or tap any blue word to change what the charts show.",
+    title: "Ask a question",
+    text: "Tap a ready-made question for a one-line answer and a chart. Tap any blue word to change it.",
   },
   {
     icon: MousePointerClick,
