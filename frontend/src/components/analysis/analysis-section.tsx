@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { ChartSpec } from "@/lib/api/client";
 import { useAnalysis } from "@/lib/api/hooks";
 
-import { AskSection } from "./ask-section";
+import { AskSection, useAsking } from "./ask-section";
 import { Chart } from "./chart";
 import { FirstTimeTips } from "./first-time-tips";
 import { InsightList } from "./insight-list";
@@ -32,6 +32,7 @@ export function AnalysisSection({
   totalRows: number;
 }) {
   const { view, update, setView, reset, changed } = useView();
+  const asking = useAsking(sessionId);
   const analysis = useAnalysis(sessionId, view);
 
   if (analysis.error) {
@@ -105,10 +106,10 @@ export function AnalysisSection({
       {insights.length > 0 && (
         <div className={`flex flex-col gap-3 ${fade}`}>
           <h2 className="text-xl font-bold">What stands out</h2>
-          <InsightList insights={insights} />
+          <InsightList insights={insights} onWhy={asking.run} />
         </div>
       )}
-      <AskSection sessionId={sessionId} controls={analysis.data.controls} />
+      <AskSection sessionId={sessionId} controls={analysis.data.controls} asking={asking} />
       <div className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">Explore the charts</h2>
         {controls}

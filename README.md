@@ -4,7 +4,7 @@
 
 InsightPilot is a data analyst assistant for small businesses and non-technical teams. Upload any CSV (sales, HR, expenses) and it profiles the data, builds charts, writes plain-language insights, answers your questions, and explains unusual jumps and dips using the data itself and news from that time.
 
-> **Status:** early development. Phases 1–6 of 15 are complete: upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, and answers everyday questions in one sentence. See the [roadmap](#roadmap) for what works today.
+> **Status:** early development. Phases 1–7 of 15 are complete: upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, and explains why a number changed. See the [roadmap](#roadmap) for what works today.
 
 ---
 
@@ -50,7 +50,7 @@ InsightPilot is built in two versions.
 | Automatic tidy-up with undo, and a one-sentence summary of the data | v1 | Done |
 | Auto-generated charts and rule-based insights | v1 | Done |
 | Sentence-style question builder and suggested questions | v1 | Done |
-| "Why did this change?" driver breakdown | v1 | Planned |
+| "Why did this change?" driver breakdown | v1 | Done |
 | Anomaly detection with holiday and data-gap checks | v1 | Planned |
 | News around each anomaly | v1 | Planned |
 | PDF insights report | v1 | Planned |
@@ -186,7 +186,7 @@ npm run build
 | GET | `/api/sessions/{session_id}/context` | Guessed domain, region, main metric and time grain, with the options for each field |
 | PUT | `/api/sessions/{session_id}/context` | Confirm the context, optionally changing any field |
 | GET | `/api/sessions/{session_id}/questions` | Ready-made questions that suit the data, and the periods questions can compare |
-| POST | `/api/sessions/{session_id}/ask` | Answer one question (`top`, `growth`, `compare` or `peak`) with a sentence, a chart and follow-up questions |
+| POST | `/api/sessions/{session_id}/ask` | Answer one question (`top`, `growth`, `compare`, `peak` or `why`) with a sentence, the reasons, a chart and follow-up questions |
 | GET | `/api/sessions/{session_id}/analysis` | Up to 4 charts and 5 plain-language insights for one view. Optional: `measure`, `how`, `grain`, `start`, `end`, `group`, `filter=column=value` (repeatable). The response lists every sensible choice in `controls` (cached per view; rebuilt after a fix or a context change) |
 
 Example response from `POST /api/sessions`:
@@ -307,8 +307,18 @@ Four kinds of question cover most of what people ask a sales or expenses sheet. 
 | `growth` | Which category grew the most from 2024 to 2025? | Home & Kitchen grew the most from 2024 to 2025: up 5.5%. |
 | `compare` | How did 2025 compare with 2024? | Revenue (INR) was ₹112 crore in 2025, up 3.7% from ₹108 crore in 2024. |
 | `peak` | When was revenue lowest? | Revenue (INR) was lowest in May 2020: ₹1.8 crore. |
+| `why` | Why did revenue change from 2024 to 2025? | Revenue (INR) rose by ₹4 crore (3.7%). Electronics added the most: ₹2.8 crore, 70% of the rise. |
 
 Periods are complete years when there are two or more, otherwise quarters or months. People can tap a suggested question or build their own from dropdowns.
+
+### Why did it change?
+
+Insight cards about a change (a rise, a fall, an unusual month) have a **Why?** button. The answer splits the change so the parts add up exactly to it, shown as a waterfall chart:
+
+- **Totals and counts:** how much each group added or took away. The grouping that explains the most is picked, preferring the one the overview already uses. Columns where one value covers nearly every row are skipped.
+- **Revenue with a units column:** selling more or fewer units (volume) against a higher or lower price per unit. Volume + price = the change.
+- **Averages and rates:** values changing inside each group against the mix of groups changing. More junior hires pull the average salary down even if nobody's pay fell.
+- **Unusual months** are explained against the same month a year earlier (May 2020 against May 2019) when there is one.
 
 ### Session storage
 
@@ -341,8 +351,8 @@ All errors use one format:
 | 4 | Frontend foundations | v1 | Done |
 | 5 | Charts and template insights | v1 | Done |
 | 6 | Intent engine and question builder | v1 | Done |
-| 7 | "Why did this change?" analysis | v1 | Next |
-| 8 | Anomaly detection and internal checks | v1 | |
+| 7 | "Why did this change?" analysis | v1 | Done |
+| 8 | Anomaly detection and internal checks | v1 | Next |
 | 9 | Keyword news around anomalies | v1 | |
 | 10 | Report, deploy and v1 launch | v1 | |
 | 11 | LLM adapter and context guess | v2 | |

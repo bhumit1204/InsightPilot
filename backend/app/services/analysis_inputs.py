@@ -58,6 +58,7 @@ class Inputs:
     measure: Measure
     time: TimeAxis | None
     groupings: list[Grouping] = field(default_factory=list)
+    filters: list[str] = field(default_factory=list)  # "region=South", kept for "Why?" questions
 
 
 def full_periods(
