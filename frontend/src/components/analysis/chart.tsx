@@ -416,9 +416,13 @@ export function Chart({ spec }: { spec: ChartSpec }) {
   }, [showTable]);
 
   // New data, theme or width: replace the option on the same chart, once its size is known.
+  // showTable is a dependency too: coming back from the table makes a new, empty chart that
+  // needs the option again even though nothing else changed.
   useEffect(() => {
-    if (instance.current && option && sized) instance.current.setOption(option, true);
-  }, [option, sized]);
+    if (!showTable && instance.current && option && sized) {
+      instance.current.setOption(option, true);
+    }
+  }, [option, sized, showTable]);
 
   return (
     <figure
