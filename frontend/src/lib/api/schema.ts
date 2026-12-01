@@ -183,6 +183,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggested Questions
+         * @description Ready-made questions that suit this data, and the periods questions can compare.
+         */
+        get: operations["suggested_questions_api_sessions__session_id__questions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description Answer one question (top, growth, compare or peak) in a sentence, with a chart.
+         */
+        post: operations["ask_api_sessions__session_id__ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/samples": {
         parameters: {
             query?: never;
@@ -244,6 +284,22 @@ export interface components {
             rows: number;
             /** Generated At */
             generated_at: string;
+        };
+        /** Answer */
+        Answer: {
+            question: components["schemas"]["Question"];
+            /** Text */
+            text: string;
+            /** Headline */
+            headline: string;
+            /** Detail */
+            detail?: string | null;
+            chart?: components["schemas"]["ChartSpec"] | null;
+            /**
+             * Follow Ups
+             * @default []
+             */
+            follow_ups: components["schemas"]["Suggestion"][];
         };
         /** Body_create_session_api_sessions_post */
         Body_create_session_api_sessions_post: {
@@ -586,6 +642,13 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** PeriodOption */
+        PeriodOption: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
         /** Profile */
         Profile: {
             /** Rows */
@@ -615,6 +678,49 @@ export interface components {
             column?: string | null;
             /** Fix */
             fix?: string | null;
+        };
+        /**
+         * Question
+         * @description A question in parts, so it can be built from dropdowns and answered by rules.
+         */
+        Question: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "top" | "growth" | "compare" | "peak";
+            /** Measure */
+            measure?: string | null;
+            /** How */
+            how?: string | null;
+            /** Group */
+            group?: string | null;
+            /**
+             * Order
+             * @default most
+             * @enum {string}
+             */
+            order: "most" | "least";
+            /** Period */
+            period?: string | null;
+            /** Before */
+            before?: string | null;
+            /** After */
+            after?: string | null;
+            /**
+             * Filters
+             * @default []
+             */
+            filters: string[];
+        };
+        /** QuestionOptions */
+        QuestionOptions: {
+            /** Suggestions */
+            suggestions: components["schemas"]["Suggestion"][];
+            /** Periods */
+            periods: components["schemas"]["PeriodOption"][];
+            /** Period Noun */
+            period_noun?: string | null;
         };
         /** Roles */
         Roles: {
@@ -686,6 +792,12 @@ export interface components {
             delimiter: string;
             /** Created At */
             created_at: string;
+        };
+        /** Suggestion */
+        Suggestion: {
+            /** Label */
+            label: string;
+            question: components["schemas"]["Question"];
         };
         /** TimeGap */
         TimeGap: {
@@ -1453,6 +1565,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Analysis"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggested_questions_api_sessions__session_id__questions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionOptions"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_sessions__session_id__ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Question"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer"];
                 };
             };
             /** @description Bad Request */

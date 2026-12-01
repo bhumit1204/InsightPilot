@@ -1,21 +1,13 @@
 "use client";
 
-import {
-  CalendarRange,
-  ChevronDown,
-  ChevronRight,
-  Info,
-  LayoutList,
-  LoaderCircle,
-  RotateCcw,
-  TrendingUp,
-  X,
-} from "lucide-react";
+import { ChevronRight, Info, LoaderCircle, RotateCcw, X } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { Analysis, ViewParams } from "@/lib/api/client";
 import { formatNumber } from "@/lib/format";
+
+import { InlineSelect } from "./inline-select";
 
 /** Methods as they read inside the sentence "Show the ___ of revenue". */
 const METHOD_WORDS: Record<string, string> = {
@@ -30,107 +22,8 @@ const METHOD_WORDS: Record<string, string> = {
   nunique: "number",
 };
 
-type Option = { value: string; label: string; disabled?: boolean; title?: string };
-
-/** A dropdown that sits inside a sentence. A native select: works with keyboards and phones. */
-function InlineSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: Option[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <span className="relative inline-flex items-center">
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="max-w-[16rem] cursor-pointer appearance-none truncate rounded-md border border-rule bg-surface py-1 pr-7 pl-2 font-semibold text-chart-blue hover:bg-terrain focus-visible:outline-2 focus-visible:outline-focus"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value} disabled={o.disabled} title={o.title}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        aria-hidden
-        className="pointer-events-none absolute right-2 size-4 text-chart-blue"
-      />
-    </span>
-  );
-}
-
 function Line({ children }: { children: ReactNode }) {
   return <p className="flex flex-wrap items-center gap-x-2 gap-y-2 leading-9">{children}</p>;
-}
-
-/** Scroll to a chart once it is on screen, and briefly outline it so the eye finds it. */
-export function showChart(id: string) {
-  window.setTimeout(() => {
-    const element = document.getElementById(`chart-${id}`);
-    if (!element) return;
-    element.scrollIntoView({ behavior: "smooth", block: "start" });
-    element.setAttribute("data-flash", "");
-    window.setTimeout(() => element.removeAttribute("data-flash"), 1600);
-  }, 50);
-}
-
-type Question = {
-  key: string;
-  label: string;
-  icon: typeof TrendingUp;
-  view: ViewParams;
-  chart?: string;
-};
-
-/** One-tap questions in everyday words. Each one simply sets the choices below. */
-function quickQuestions(analysis: Analysis): Question[] {
-  const { controls } = analysis;
-  const questions: Question[] = [];
-  if (controls.date_max) {
-    questions.push({
-      key: "trend",
-      label: "How is it changing?",
-      icon: TrendingUp,
-      view: {},
-      chart: "trend",
-    });
-  }
-  for (const group of controls.groups.slice(0, 3)) {
-    questions.push({
-      key: `group-${group.column}`,
-      label: `Compare by ${group.label.toLowerCase()}`,
-      icon: LayoutList,
-      view: { group: group.column },
-      chart: "breakdown",
-    });
-  }
-  if (controls.date_max) {
-    const [last12] = presets(controls.date_max);
-    questions.push({
-      key: "last-12",
-      label: "Just the last 12 months",
-      icon: CalendarRange,
-      view: { start: last12.start, end: last12.end },
-    });
-  }
-  return questions;
-}
-
-function sameView(a: ViewParams, b: ViewParams): boolean {
-  const clean = (v: ViewParams) =>
-    JSON.stringify(
-      Object.entries(v)
-        .filter(([, x]) => x !== undefined && (!Array.isArray(x) || x.length))
-        .sort(),
-    );
-  return clean(a) === clean(b);
 }
 
 function iso(date: Date): string {
@@ -188,7 +81,6 @@ export function ViewControls({
     controls.groups.find((g) => g.column === column)?.label ?? column;
   const narrowed = Boolean(view.start || view.end || filters.length);
   const [moreOpen, setMoreOpen] = useState(narrowed);
-  const questions = quickQuestions(analysis);
 
   return (
     <section
@@ -196,38 +88,6 @@ export function ViewControls({
       aria-busy={busy}
       className="flex flex-col gap-3 rounded-lg border border-rule bg-surface p-4 sm:p-5"
     >
-      {questions.length > 1 && (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-semibold text-ink-muted">Quick questions</p>
-          <div className="flex flex-wrap gap-2">
-            {questions.map((q) => {
-              const active = sameView(view, q.view);
-              const Icon = q.icon;
-              return (
-                <button
-                  key={q.key}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => {
-                    onChange(q.view, true);
-                    if (q.chart) showChart(q.chart);
-                  }}
-                  className={
-                    "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus " +
-                    (active
-                      ? "border-chart-blue bg-chart-blue text-chart-blue-ink"
-                      : "border-rule bg-paper text-ink hover:border-chart-blue hover:text-chart-blue")
-                  }
-                >
-                  <Icon aria-hidden className="size-4" />
-                  {q.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       <p className="text-sm font-semibold text-ink-muted">
         What the charts show <span className="font-normal">(tap a blue word to change it)</span>
       </p>

@@ -30,6 +30,10 @@ export type ValueFormat = Schemas["ValueFormat"];
 export type ViewState = Schemas["ViewState"];
 export type Controls = Schemas["Controls"];
 export type MeasureOption = Schemas["MeasureOption"];
+export type Question = Schemas["Question"];
+export type Answer = Schemas["Answer"];
+export type QuestionOptions = Schemas["QuestionOptions"];
+export type Suggestion = Schemas["Suggestion"];
 
 /** The user's choices, as sent to the server. Empty means "let the app decide". */
 export type ViewParams = {

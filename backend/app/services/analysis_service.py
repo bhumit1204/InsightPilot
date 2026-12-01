@@ -67,7 +67,7 @@ def _parse_date(value: str | None, name: str) -> pd.Timestamp | None:
         raise AppError("INVALID_VIEW", f"{name} must be a date like 2024-01-31.") from exc
 
 
-def _parse_filters(raw: list[str], groups: list[str]) -> list[Filter]:
+def parse_filters(raw: list[str], groups: list[str]) -> list[Filter]:
     filters = []
     for item in raw:
         column, sep, value = item.partition("=")
@@ -75,6 +75,12 @@ def _parse_filters(raw: list[str], groups: list[str]) -> list[Filter]:
             raise AppError("INVALID_VIEW", f"Cannot filter by {column or item!r}.")
         filters.append(Filter(column=column, value=value))
     return filters
+
+
+def apply_filters(df: pd.DataFrame, filters: list[Filter]) -> pd.DataFrame:
+    for f in filters:
+        df = df[group_labels(df[f.column]) == f.value]
+    return df
 
 
 def _grain_options(dates: pd.Series, native: str | None) -> list[GrainOption]:
@@ -187,10 +193,8 @@ def get_analysis(session_id: str, request: ViewRequest | None = None) -> Analysi
     notes: list[str] = []
 
     # Filters and the date range narrow the rows; everything after works on what is left.
-    filters = _parse_filters(request.filters, group_names)
-    df = full
-    for f in filters:
-        df = df[group_labels(df[f.column]) == f.value]
+    filters = parse_filters(request.filters, group_names)
+    df = apply_filters(full, filters)
     start = _parse_date(request.start, "start")
     end = _parse_date(request.end, "end")
     if time and (start is not None or end is not None):

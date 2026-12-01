@@ -4,7 +4,7 @@ import { ArrowDownRight, ArrowUpRight, Lightbulb } from "lucide-react";
 
 import type { InsightCard } from "@/lib/api/client";
 
-import { showChart } from "./view-controls";
+import { showChart } from "./show-chart";
 
 const ICONS = { up: ArrowUpRight, down: ArrowDownRight, neutral: Lightbulb };
 const SPOKEN = { up: "Rise", down: "Fall", neutral: "Finding" };
