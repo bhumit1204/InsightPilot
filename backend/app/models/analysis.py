@@ -18,6 +18,12 @@ class ChartSeries(BaseModel):
     other: bool = False  # the "everything else" group, drawn in grey
 
 
+class ChartMark(BaseModel):
+    category: str  # the x-axis label to mark
+    label: str
+    direction: Literal["up", "down"]
+
+
 class ChartSpec(BaseModel):
     id: str
     kind: Literal["line", "bar", "waterfall"]  # waterfall: start, steps up or down, end
@@ -30,6 +36,7 @@ class ChartSpec(BaseModel):
     value_format: ValueFormat
     categories: list[str]  # x-axis labels for lines, bar labels for bars
     series: list[ChartSeries]
+    marks: list[ChartMark] = []  # unusual points to circle on a line chart
 
 
 class Question(BaseModel):
@@ -111,9 +118,38 @@ class Controls(BaseModel):
     recommended: ViewState  # what the app would show with no choices made
 
 
+# --- unusual days and months ----------------------------------------------------------------
+
+
+class AnomalyCheck(BaseModel):
+    """One thing checked about an unusual period, in a sentence."""
+
+    kind: Literal["gap", "duplicates", "outlier_row", "holiday", "widespread", "concentrated"]
+    verdict: Literal["data", "check", "real"]  # a data problem, worth checking, or real
+    text: str
+
+
+class Anomaly(BaseModel):
+    id: str
+    label: str  # "Wed 13 Feb 2019", "25 Mar – 31 May 2020", "May 2020"
+    grain: str  # daily, weekly, monthly...
+    start: str  # ISO dates, inclusive
+    end: str
+    direction: Literal["up", "down"]
+    value: float
+    expected: float  # what was usual around then
+    headline: str
+    detail: str
+    verdict: Literal["data_problem", "likely_real", "unclear"]
+    checks: list[AnomalyCheck] = []
+    why: Question | None = None
+    chart_id: str | None = None  # the chart it is marked on
+
+
 class Analysis(BaseModel):
     charts: list[ChartSpec]
     insights: list[InsightCard]
+    anomalies: list[Anomaly] = []  # unusual days and months, with checks
     view: ViewState  # what this analysis shows, with the app's choices filled in
     controls: Controls
     notes: list[str] = []  # choices that could not be used, in words

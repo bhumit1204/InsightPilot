@@ -10,6 +10,7 @@ export type ChartColors = {
   muted: string;
   rule: string;
   surface: string;
+  route: string; // marks what is worth a closer look (unusual points)
 };
 
 function read(): ChartColors {
@@ -22,6 +23,7 @@ function read(): ChartColors {
     muted: token("--ink-muted"),
     rule: token("--rule"),
     surface: token("--surface"),
+    route: token("--route"),
   };
 }
 

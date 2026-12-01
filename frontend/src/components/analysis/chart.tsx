@@ -5,6 +5,7 @@ import {
   AriaComponent,
   GridComponent,
   LegendComponent,
+  MarkPointComponent,
   TooltipComponent,
 } from "echarts/components";
 import * as echarts from "echarts/core";
@@ -25,7 +26,9 @@ echarts.use([
   GridComponent,
   TooltipComponent,
   LegendComponent,
+  MarkPointComponent,
   AriaComponent,
+  MarkPointComponent,
   SVGRenderer,
 ]);
 
@@ -118,6 +121,26 @@ function lineOption(spec: ChartSpec, colors: ChartColors, wide: boolean): EChart
       name: s.name,
       data: s.values,
       color: colorFor(spec, i, colors),
+      // Unusual periods are circled in route magenta, the colour for "look closer".
+      markPoint:
+        i === 0 && spec.marks.length
+          ? {
+              symbol: "circle",
+              symbolSize: 16,
+              silent: true,
+              itemStyle: { color: "transparent", borderColor: colors.route, borderWidth: 2.5 },
+              label: { show: false },
+              data: spec.marks
+                .map((mark) => {
+                  const index = spec.categories.indexOf(mark.category);
+                  const value = index >= 0 ? s.values[index] : null;
+                  return value === null || value === undefined
+                    ? null
+                    : { coord: [mark.category, value], name: mark.label };
+                })
+                .filter((point) => point !== null),
+            }
+          : undefined,
       lineStyle: { width: 2 },
       showSymbol: spec.categories.length <= 12,
       symbol: "circle",

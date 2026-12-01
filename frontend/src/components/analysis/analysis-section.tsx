@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { ChartSpec } from "@/lib/api/client";
 import { useAnalysis } from "@/lib/api/hooks";
 
+import { AnomalyList } from "./anomaly-list";
 import { AskSection, useAsking } from "./ask-section";
 import { Chart } from "./chart";
 import { FirstTimeTips } from "./first-time-tips";
@@ -107,6 +108,11 @@ export function AnalysisSection({
         <div className={`flex flex-col gap-3 ${fade}`}>
           <h2 className="text-xl font-bold">What stands out</h2>
           <InsightList insights={insights} onWhy={asking.run} />
+        </div>
+      )}
+      {analysis.data.anomalies.length > 0 && (
+        <div className={fade}>
+          <AnomalyList anomalies={analysis.data.anomalies} onWhy={asking.run} />
         </div>
       )}
       <AskSection sessionId={sessionId} controls={analysis.data.controls} asking={asking} />

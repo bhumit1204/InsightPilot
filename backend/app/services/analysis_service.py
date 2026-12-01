@@ -30,6 +30,7 @@ from app.services.analysis_inputs import (
     time_axis,
     time_column,
 )
+from app.services.anomalies import build_anomalies, mark_trend
 from app.services.charts import build_charts
 from app.services.context_service import get_context
 from app.services.insights import build_insights
@@ -231,11 +232,13 @@ def get_analysis(session_id: str, request: ViewRequest | None = None) -> Analysi
 
     if df.empty:
         notes.append("No rows match these choices. Widen the date range or remove a filter.")
-        charts, insights, inputs = [], [], None
+        charts, insights, anomalies, inputs = [], [], [], None
     else:
         inputs = build_inputs(df, profile, context, measure, grain, request.group)
         inputs.filters = [f"{f.column}={f.value}" for f in filters]
         charts, insights = build_charts(inputs), build_insights(inputs)
+        anomalies = build_anomalies(inputs, profile, context.get("region"))
+        mark_trend(charts, anomalies, inputs.time.grain if inputs.time else None)
 
     view = ViewState(
         measure=measure.id,
@@ -249,6 +252,7 @@ def get_analysis(session_id: str, request: ViewRequest | None = None) -> Analysi
     analysis = Analysis(
         charts=charts,
         insights=insights,
+        anomalies=anomalies,
         view=view,
         controls=controls,
         notes=notes,

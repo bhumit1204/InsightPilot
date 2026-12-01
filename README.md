@@ -4,7 +4,7 @@
 
 InsightPilot is a data analyst assistant for small businesses and non-technical teams. Upload any CSV (sales, HR, expenses) and it profiles the data, builds charts, writes plain-language insights, answers your questions, and explains unusual jumps and dips using the data itself and news from that time.
 
-> **Status:** early development. Phases 1–7 of 15 are complete: upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, and explains why a number changed. See the [roadmap](#roadmap) for what works today.
+> **Status:** early development. Phases 1–8 of 15 are complete: upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, and flags unusual days with checks for data problems and likely causes. See the [roadmap](#roadmap) for what works today.
 
 ---
 
@@ -51,7 +51,7 @@ InsightPilot is built in two versions.
 | Auto-generated charts and rule-based insights | v1 | Done |
 | Sentence-style question builder and suggested questions | v1 | Done |
 | "Why did this change?" driver breakdown | v1 | Done |
-| Anomaly detection with holiday and data-gap checks | v1 | Planned |
+| Anomaly detection with holiday and data-gap checks | v1 | Done |
 | News around each anomaly | v1 | Planned |
 | PDF insights report | v1 | Planned |
 | Plain-English questions | v2 | Planned |
@@ -320,6 +320,23 @@ Insight cards about a change (a rise, a fall, an unusual month) have a **Why?** 
 - **Averages and rates:** values changing inside each group against the mix of groups changing. More junior hires pull the average salary down even if nobody's pay fell.
 - **Unusual months** are explained against the same month a year earlier (May 2020 against May 2019) when there is one.
 
+### Unusual days and months
+
+Every day (for daily data) and every month, week or quarter is compared with what was usual around it: the same weekday in the eight weeks before and after (so quiet Sundays are normal), or the three periods on either side. A period counts as unusual when it is at least 30% away from that and far outside how much the data normally wobbles. Neighbouring unusual days become one stretch ("25 Mar – 31 Mar 2020"), and so do neighbouring months ("Apr – Jun 2020"). Unusual months are circled on the trend chart.
+
+Each one is then checked, and gets a verdict in words:
+
+| Check | Points to |
+| --- | --- |
+| Far fewer records than usual | A data problem: some data may be missing |
+| Records repeated exactly (apart from the ID) | A data problem: the same data added twice |
+| One record most of the total, far bigger than usual | Worth checking: a one-off, or a typo like extra zeros |
+| A public holiday or festival nearby (Diwali, Christmas…) | A real change |
+| Every region (product…) moving by a similar amount | A real change from outside the data: a holiday, a closure, an event |
+| One group causing most of it | A real change in that group |
+
+Holidays come from the [`holidays`](https://pypi.org/project/holidays/) package for the region in the context (India, US, UK and others); for "Global" data only Christmas and New Year are used.
+
 ### Session storage
 
 Each upload gets its own folder:
@@ -352,8 +369,8 @@ All errors use one format:
 | 5 | Charts and template insights | v1 | Done |
 | 6 | Intent engine and question builder | v1 | Done |
 | 7 | "Why did this change?" analysis | v1 | Done |
-| 8 | Anomaly detection and internal checks | v1 | Next |
-| 9 | Keyword news around anomalies | v1 | |
+| 8 | Anomaly detection and internal checks | v1 | Done |
+| 9 | Keyword news around anomalies | v1 | Next |
 | 10 | Report, deploy and v1 launch | v1 | |
 | 11 | LLM adapter and context guess | v2 | |
 | 12 | Plain-English intent parser | v2 | |
