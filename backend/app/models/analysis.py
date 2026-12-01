@@ -20,7 +20,7 @@ class ChartSeries(BaseModel):
 
 class ChartSpec(BaseModel):
     id: str
-    kind: Literal["line", "bar"]
+    kind: Literal["line", "bar", "waterfall"]  # waterfall: start, steps up or down, end
     title: str
     caption: str | None = None  # the one thing to notice, in a sentence
     note: str | None = None  # small print, e.g. an incomplete month left out
@@ -32,12 +32,28 @@ class ChartSpec(BaseModel):
     series: list[ChartSeries]
 
 
+class Question(BaseModel):
+    """A question in parts, so it can be built from dropdowns and answered by rules."""
+
+    kind: Literal["top", "growth", "compare", "peak", "why"]
+    measure: str | None = None  # empty: the main measure
+    how: str | None = None  # empty: the recommended method
+    group: str | None = None  # for top and growth
+    order: Literal["most", "least"] = "most"
+    period: str | None = None  # for top: only this period ("2025", "2025Q3")
+    before: str | None = None  # for growth and compare: the earlier period
+    after: str | None = None  # the later period
+    grain: str | None = None  # the grain of before and after; empty: years, quarters or months
+    filters: list[str] = []  # "region=South"
+
+
 class InsightCard(BaseModel):
     id: str
     headline: str
     detail: str | None = None
     direction: Literal["up", "down", "neutral"] = "neutral"
     chart_id: str | None = None
+    why: Question | None = None  # "Why?" asks this question
 
 
 # --- the view: what the user chose to look at ---------------------------------------------

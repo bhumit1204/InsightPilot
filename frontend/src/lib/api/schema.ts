@@ -294,6 +294,11 @@ export interface components {
             headline: string;
             /** Detail */
             detail?: string | null;
+            /**
+             * Points
+             * @default []
+             */
+            points: string[];
             chart?: components["schemas"]["ChartSpec"] | null;
             /**
              * Follow Ups
@@ -326,7 +331,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "line" | "bar";
+            kind: "line" | "bar" | "waterfall";
             /** Title */
             title: string;
             /** Caption */
@@ -618,6 +623,7 @@ export interface components {
             direction: "up" | "down" | "neutral";
             /** Chart Id */
             chart_id?: string | null;
+            why?: components["schemas"]["Question"] | null;
         };
         /** MeasureOption */
         MeasureOption: {
@@ -688,7 +694,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "top" | "growth" | "compare" | "peak";
+            kind: "top" | "growth" | "compare" | "peak" | "why";
             /** Measure */
             measure?: string | null;
             /** How */
@@ -707,6 +713,8 @@ export interface components {
             before?: string | null;
             /** After */
             after?: string | null;
+            /** Grain */
+            grain?: string | null;
             /**
              * Filters
              * @default []

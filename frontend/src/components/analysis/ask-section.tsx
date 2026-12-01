@@ -18,6 +18,7 @@ const KINDS: { kind: Kind; label: string }[] = [
   { kind: "growth", label: "Which one grew the most?" },
   { kind: "compare", label: "How did one period compare with another?" },
   { kind: "peak", label: "When was it highest or lowest?" },
+  { kind: "why", label: "Why did it change?" },
 ];
 
 function Chips({
@@ -65,7 +66,7 @@ function Builder({
   const available = KINDS.filter(({ kind }) => {
     if (kind === "top") return controls.groups.length > 0;
     if (kind === "growth") return controls.groups.length > 0 && periods.length >= 2;
-    if (kind === "compare") return periods.length >= 2;
+    if (kind === "compare" || kind === "why") return periods.length >= 2;
     return hasDates;
   });
   const first = options.suggestions[0]?.question;
@@ -201,6 +202,27 @@ function Builder({
             <span>?</span>
           </>
         )}
+        {draft.kind === "why" && (
+          <>
+            <span>Why did</span>
+            {measure}
+            <span>change from</span>
+            <InlineSelect
+              label="From"
+              value={draft.before ?? ""}
+              options={periodOptions}
+              onChange={(before) => set({ before })}
+            />
+            <span>to</span>
+            <InlineSelect
+              label="To"
+              value={draft.after ?? ""}
+              options={periodOptions}
+              onChange={(after) => set({ after })}
+            />
+            <span>?</span>
+          </>
+        )}
         {draft.kind === "peak" && (
           <>
             <span>When was</span>
@@ -251,6 +273,16 @@ function AnswerCard({
           <p className="text-sm text-ink-muted">{answer.text}</p>
           <p className="text-xl font-bold text-balance">{answer.headline}</p>
           {answer.detail && <p className="text-ink-muted">{answer.detail}</p>}
+          {answer.points.length > 0 && (
+            <ul className="mt-2 flex flex-col gap-1 text-sm">
+              {answer.points.map((point) => (
+                <li key={point} className="flex gap-2">
+                  <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-chart-blue" />
+                  {point}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <button
           type="button"
@@ -273,24 +305,40 @@ function AnswerCard({
 }
 
 /** Questions people ask about a sheet like this, answered in one sentence and a chart. */
-export function AskSection({ sessionId, controls }: { sessionId: string; controls: Controls }) {
-  const options = useQuestions(sessionId);
+/** Asking lives above the page sections, so a "Why?" on an insight card can ask too. */
+export function useAsking(sessionId: string) {
   const ask = useAsk(sessionId);
-  const [building, setBuilding] = useState(false);
   const answerRef = useRef<HTMLDivElement>(null);
-
   const run = (question: Question) => {
-    ask.mutate(question, {
-      onSuccess: () =>
-        window.setTimeout(
-          () => answerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
-          50,
-        ),
-    });
+    const show = () =>
+      window.setTimeout(
+        () => answerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }),
+        50,
+      );
+    show(); // show "Working it out…" straight away
+    ask.mutate(question, { onSettled: show });
   };
+  return { ask, run, answerRef };
+}
 
-  if (options.isError) return null; // the charts below still work; nothing to ask about
-  if (!options.data) {
+export function AskSection({
+  sessionId,
+  controls,
+  asking,
+}: {
+  sessionId: string;
+  controls: Controls;
+  asking: ReturnType<typeof useAsking>;
+}) {
+  const options = useQuestions(sessionId);
+  const { ask, run, answerRef } = asking;
+  const [building, setBuilding] = useState(false);
+
+  const suggestions = options.data?.suggestions ?? [];
+  const asked = ask.isPending || ask.isError || Boolean(ask.data);
+  // Nothing to suggest (or the suggestions failed): the section only appears for a "Why?".
+  if (!asked && (options.isError || (options.data && !suggestions.length))) return null;
+  if (!asked && !options.data) {
     return (
       <div className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">Ask a question</h2>
@@ -302,27 +350,34 @@ export function AskSection({ sessionId, controls }: { sessionId: string; control
       </div>
     );
   }
-  if (!options.data.suggestions.length) return null;
 
   return (
     <div className="flex flex-col gap-3">
       <h2 className="text-xl font-bold">Ask a question</h2>
       <div className="flex flex-col gap-4 rounded-lg border border-rule bg-surface p-4 sm:p-5">
-        <p className="text-sm text-ink-muted">
-          Tap a question to get a one-line answer and a chart.
-        </p>
-        <Chips items={options.data.suggestions} onPick={run} disabled={ask.isPending} />
-
-        <button
-          type="button"
-          aria-expanded={building}
-          onClick={() => setBuilding((v) => !v)}
-          className="self-start text-sm font-semibold text-chart-blue underline-offset-4 hover:underline"
-        >
-          {building ? "Hide" : "Or ask your own, by picking the words"}
-        </button>
-        {building && (
-          <Builder options={options.data} controls={controls} onAsk={run} busy={ask.isPending} />
+        {suggestions.length > 0 && options.data && (
+          <>
+            <p className="text-sm text-ink-muted">
+              Tap a question to get a one-line answer and a chart.
+            </p>
+            <Chips items={suggestions} onPick={run} disabled={ask.isPending} />
+            <button
+              type="button"
+              aria-expanded={building}
+              onClick={() => setBuilding((v) => !v)}
+              className="self-start text-sm font-semibold text-chart-blue underline-offset-4 hover:underline"
+            >
+              {building ? "Hide" : "Or ask your own, by picking the words"}
+            </button>
+            {building && (
+              <Builder
+                options={options.data}
+                controls={controls}
+                onAsk={run}
+                busy={ask.isPending}
+              />
+            )}
+          </>
         )}
 
         <div ref={answerRef} aria-live="polite" className="scroll-mt-24">
@@ -333,7 +388,7 @@ export function AskSection({ sessionId, controls }: { sessionId: string; control
             </p>
           )}
           {ask.isError && (
-            <p role="alert" className="text-danger">
+            <p role="alert" className="text-ink-muted">
               {ask.error.message}
             </p>
           )}

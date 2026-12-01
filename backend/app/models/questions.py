@@ -1,22 +1,6 @@
-from typing import Literal
-
 from pydantic import BaseModel
 
-from app.models.analysis import ChartSpec
-
-
-class Question(BaseModel):
-    """A question in parts, so it can be built from dropdowns and answered by rules."""
-
-    kind: Literal["top", "growth", "compare", "peak"]
-    measure: str | None = None  # empty: the main measure
-    how: str | None = None  # empty: the recommended method
-    group: str | None = None  # for top and growth
-    order: Literal["most", "least"] = "most"
-    period: str | None = None  # for top: only this period ("2025", "2025Q3")
-    before: str | None = None  # for growth and compare: the earlier period
-    after: str | None = None  # the later period
-    filters: list[str] = []  # "region=South"
+from app.models.analysis import ChartSpec, Question
 
 
 class Suggestion(BaseModel):
@@ -40,5 +24,6 @@ class Answer(BaseModel):
     text: str  # the question as a sentence
     headline: str  # the answer, in one sentence
     detail: str | None = None
+    points: list[str] = []  # the reasons, one short line each ("Electronics: +₹3.1 crore")
     chart: ChartSpec | None = None
     follow_ups: list[Suggestion] = []

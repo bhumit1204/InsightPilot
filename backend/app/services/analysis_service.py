@@ -234,6 +234,7 @@ def get_analysis(session_id: str, request: ViewRequest | None = None) -> Analysi
         charts, insights, inputs = [], [], None
     else:
         inputs = build_inputs(df, profile, context, measure, grain, request.group)
+        inputs.filters = [f"{f.column}={f.value}" for f in filters]
         charts, insights = build_charts(inputs), build_insights(inputs)
 
     view = ViewState(

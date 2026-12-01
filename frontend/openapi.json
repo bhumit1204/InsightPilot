@@ -1322,6 +1322,14 @@
             ],
             "title": "Detail"
           },
+          "points": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Points",
+            "default": []
+          },
           "chart": {
             "anyOf": [
               {
@@ -1406,7 +1414,8 @@
             "type": "string",
             "enum": [
               "line",
-              "bar"
+              "bar",
+              "waterfall"
             ],
             "title": "Kind"
           },
@@ -2367,6 +2376,16 @@
               }
             ],
             "title": "Chart Id"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Question"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2566,7 +2585,8 @@
               "top",
               "growth",
               "compare",
-              "peak"
+              "peak",
+              "why"
             ],
             "title": "Kind"
           },
@@ -2644,6 +2664,17 @@
               }
             ],
             "title": "After"
+          },
+          "grain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grain"
           },
           "filters": {
             "items": {

@@ -119,3 +119,70 @@ def test_data_without_dates():
     assert options["periods"] == []
     response = client.post(f"/api/sessions/{session_id}/ask", json={"kind": "peak"})
     assert response.status_code == 400
+
+
+# --- why did it change ----------------------------------------------------------------
+
+
+def _waterfall_adds_up(chart: dict) -> None:
+    values = chart["series"][0]["values"]
+    assert chart["kind"] == "waterfall"
+    assert values[0] + sum(values[1:-1]) == pytest.approx(values[-1], rel=1e-6)
+
+
+def test_why_total_changed(retail):
+    session_id, data = retail
+    answer = ask(session_id, kind="why", before="2024", after="2025")
+    totals = data.groupby(data["date"].dt.year)["revenue_inr"].sum()
+    assert answer["text"] == "Why did total revenue (INR) change from 2024 to 2025?"
+    assert answer["headline"].startswith("Revenue (INR) rose by ₹4 crore")
+    chart = answer["chart"]
+    _waterfall_adds_up(chart)
+    assert chart["series"][0]["values"][0] == pytest.approx(totals[2024])
+    by_category = data.groupby([data["date"].dt.year, "category"])["revenue_inr"].sum().unstack()
+    lead = (by_category.loc[2025] - by_category.loc[2024]).idxmax()
+    assert answer["detail"].startswith(f"{lead} added the most")
+    # Volume and price add up to the whole change.
+    assert any(p.startswith("More units sold") for p in answer["points"])
+    assert any("per unit" in p for p in answer["points"])
+
+
+def test_why_a_month(retail):
+    session_id, _ = retail
+    answer = ask(session_id, kind="why", before="2019-05", after="2020-05", grain="monthly")
+    assert answer["text"] == "Why did total revenue (INR) change from May 2019 to May 2020?"
+    assert "fell" in answer["headline"]
+    _waterfall_adds_up(answer["chart"])
+    for follow in answer["follow_ups"]:
+        assert follow["question"]["grain"] == "monthly"
+        ask(session_id, **follow["question"])
+
+
+def test_why_average_separates_mix():
+    path = SAMPLES_DIR / "hr_employees.sample.csv"
+    if not path.exists():
+        pytest.skip("samples not generated")
+    session_id = client.post("/api/sessions", files={"file": (path.name, path.read_bytes())})
+    answer = ask(session_id.json()["session_id"], kind="why", before="2024", after="2025")
+    _waterfall_adds_up(answer["chart"])
+    assert "Change in mix" in answer["chart"]["categories"]
+    assert any(p.startswith("Changes within each department") for p in answer["points"])
+
+
+def test_insight_why_questions_answer(retail):
+    session_id, _ = retail
+    insights = client.get(f"/api/sessions/{session_id}/analysis").json()["insights"]
+    whys = [card["why"] for card in insights if card.get("why")]
+    assert whys, "change insights should offer a Why?"
+    for why in whys:
+        _waterfall_adds_up(ask(session_id, **why)["chart"])
+
+
+def test_why_refuses_medians(retail):
+    session_id, _ = retail
+    response = client.post(
+        f"/api/sessions/{session_id}/ask",
+        json={"kind": "why", "measure": "revenue_inr", "how": "median"},
+    )
+    assert response.status_code == 400
+    assert "totals, counts and averages" in response.json()["error"]["message"]

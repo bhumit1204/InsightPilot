@@ -30,12 +30,14 @@ from app.services.analysis_inputs import (
 from app.services.analysis_service import apply_filters, parse_filters
 from app.services.charts import breakdown_chart, trend_chart, value_format
 from app.services.context_service import get_context
-from app.services.measures import Measure, build_measure
+from app.services.drivers import EXPLAINABLE, MIX, by_group, price_volume
+from app.services.measures import Measure, build_measure, find_ratio, numeric_metrics
 from app.services.profile_service import get_profile, load_typed_data
 from app.services.wording import (
     GRAIN_NOUNS,
     format_percent,
     humanize_column,
+    lower_label,
     period_label,
     plural_label,
     singular_label,
@@ -156,6 +158,9 @@ def question_text(data: Data, q: Question) -> str:
         what = "" if m.how in ("sum", "count") else f" in {m.what_lower}"
         span = f"from {_label(data, q.before)} to {_label(data, q.after)}"
         return f"Which {one} {verb}{what} {span}{focus}?"
+    if q.kind == "why":
+        span = f"from {_label(data, q.before)} to {_label(data, q.after)}"
+        return f"Why did {m.what_lower} change {span}{focus}?"
     if q.kind == "compare":
         return f"How did {_label(data, q.after)} compare with {_label(data, q.before)}{focus}?"
     if m.how == "count":
@@ -352,12 +357,16 @@ def _compare(data: Data, q: Question) -> Answer:
         ],
     )
     follow = []
+    if m.how in EXPLAINABLE and data.groups:
+        follow.append(
+            Question(kind="why", measure=m.id, how=m.how, before=before, after=after,
+                     filters=q.filters)
+        )  # fmt: skip
     if data.best_group:
         follow.append(
             Question(kind="growth", measure=m.id, how=m.how, group=data.best_group,
                      before=before, after=after, filters=q.filters)
         )  # fmt: skip
-    follow.append(Question(kind="peak", measure=m.id, how=m.how, filters=q.filters))
     return _answer(data, q, headline, detail, chart, follow)
 
 
@@ -393,13 +402,21 @@ def _peak(data: Data, q: Question) -> Answer:
     return _answer(data, q, headline, detail, chart, follow)
 
 
-def _answer(data, q, headline, detail, chart, follow: list[Question]) -> Answer:
+def _answer(
+    data, q, headline, detail, chart, follow: list[Question], points: list[str] | None = None
+) -> Answer:
     q = q.model_copy(update={"measure": data.measure.id, "how": data.measure.how})
+    # Follow-ups about the same periods keep their grain (months stay months).
+    follow = [
+        f.model_copy(update={"grain": q.grain}) if f.before and q.grain and not f.grain else f
+        for f in follow
+    ]
     return Answer(
         question=q,
         text=question_text(data, q),
         headline=headline,
         detail=detail,
+        points=points or [],
         chart=chart,
         follow_ups=[_suggest(data, f) for f in follow],
     )
@@ -407,22 +424,228 @@ def _answer(data, q, headline, detail, chart, follow: list[Question]) -> Answer:
 
 def _suggest(data: Data, q: Question) -> Suggestion:
     filled = q
-    if q.kind in ("growth", "compare") and not (q.before and q.after) and len(data.periods) > 1:
+    if (
+        q.kind in ("growth", "compare", "why")
+        and not (q.before and q.after)
+        and len(data.periods) > 1
+    ):
         filled = q.model_copy(
             update={"before": str(data.periods[-2]), "after": str(data.periods[-1])}
         )
     return Suggestion(label=question_text(data, filled), question=filled)
 
 
+TOP_STEPS = 6  # waterfall bars before the rest are combined
+TINY = 0.005  # steps under 0.5% of the change are too small to show
+
+
+def _signed(m: Measure, value: float) -> str:
+    return f"{'+' if value >= 0 else '−'}{m.fmt(abs(value))}"
+
+
+def _why(data: Data, q: Question) -> Answer:
+    m = data.measure
+    if m.how not in EXPLAINABLE:
+        raise AppError(
+            "INVALID_QUESTION",
+            "“Why” works for totals, counts and averages. Switch the measure to one of those.",
+        )
+    before, after = _check_periods(data, q)
+    q = q.model_copy(update={"before": before, "after": after, "grain": q.grain})
+    fb, fa = _in_period(data, data.df, before), _in_period(data, data.df, after)
+    vb, va = m.total(fb), m.total(fa)
+    if pd.isna(vb) or pd.isna(va):
+        raise AppError("INVALID_QUESTION", "There is no data for one of those periods.")
+    change = va - vb
+    span_b, span_a = _label(data, before), _label(data, after)
+    focus = _focus(q)
+    pct = f" ({format_percent(change / abs(vb))})" if vb else ""
+    if abs(change) < 1e-9 or (vb and abs(change / vb) < SAME):
+        headline = f"{m.what}{focus} hardly changed from {span_b} to {span_a}: {m.fmt(va)}."
+        return _answer(data, q, headline, None, None, [])
+
+    rose = change > 0
+    # Columns already narrowed to one value explain nothing.
+    fixed = {f.partition("=")[0] for f in q.filters}
+    columns = [q.group] if q.group else [g for g in data.groups if g not in fixed]
+    if q.group and q.group not in data.groups:
+        raise AppError("INVALID_QUESTION", "Pick a column to explain by, like region or product.")
+    # A column where one value covers nearly every row (Active / Exited) explains nothing.
+    if not q.group:
+        varied = [c for c in columns if fa[c].value_counts(normalize=True).max() <= 0.85]
+        columns = varied or columns
+    breakdowns = [by_group(m, fb, fa, c) for c in columns]
+    breakdowns = [b for b in breakdowns if len(b.effects) >= 2]
+    if not breakdowns:
+        raise AppError("INVALID_QUESTION", "There is nothing to break this change down by.")
+    best = max(breakdowns, key=lambda b: b.score(change))
+    # The grouping the overview already leads with is easier to follow: keep it unless
+    # another explains the change clearly better.
+    usual = next((b for b in breakdowns if b.column == data.best_group), None)
+    if usual is not None and best.score(change) - usual.score(change) < 0.15:
+        best = usual
+    effects = best.effects
+    # Anything the groups do not account for (rows with no date match, say) is shown too.
+    rest = change - float(effects.sum())
+    if abs(rest) > abs(change) * 1e-6:
+        effects = pd.concat([effects, pd.Series({"Not explained by groups": rest})])
+
+    group_noun = singular_label(best.column)
+    averaging = m.how in ("mean", "ratio")
+    verb = "rose" if rose else "fell"
+    if averaging:
+        headline = (
+            f"{m.what}{focus} {verb} from {m.fmt(vb)} in {span_b} to {m.fmt(va)} in {span_a}."
+        )
+    else:
+        headline = f"{m.what}{focus} {verb} by {m.fmt(abs(change))}{pct} from {span_b} to {span_a}."
+
+    named = effects.drop(MIX, errors="ignore")
+    lead = named[named * change > 0]
+    points: list[str] = []
+    detail = None
+    if averaging:
+        mix = float(effects.get(MIX, 0.0))
+        within = float(named.sum())
+        if abs(mix) > abs(within):
+            # The group whose bigger (or smaller) share moved the average the most.
+            pull = (best.weights_after - best.weights_before) * (best.before - vb)
+            grew_name = str((pull if mix > 0 else -pull).idxmax())
+            detail = (
+                f"Mostly because the mix changed: {grew_name} went from "
+                f"{format_percent(float(best.weights_before[grew_name]))} to "
+                f"{format_percent(float(best.weights_after[grew_name]))} of all records, "
+                f"and its {m.what_lower} is {'higher' if best.before[grew_name] > vb else 'lower'} "
+                "than average."
+            )
+        elif not lead.empty:
+            name = str(lead.abs().idxmax())
+            detail = (
+                f"Mostly because values changed within each {group_noun}: {name} went from "
+                f"{m.fmt(float(best.before[name]))} to {m.fmt(float(best.after[name]))}."
+            )
+        points.append(f"Changes within each {group_noun}: {_signed(m, within)}")
+        if abs(mix) >= TINY * abs(change):
+            points.append(
+                f"Change in mix (more or fewer rows in each {group_noun}): {_signed(m, mix)}"
+            )
+    elif not lead.empty:
+        name = str(lead.abs().idxmax())
+        share = float(lead[name] / change)
+        verb = "added" if rose else "took away"
+        if name == "Not given":
+            detail = (
+                f"Most of the {'rise' if rose else 'fall'} is in rows with no "
+                f"{group_noun} filled in: {m.fmt(abs(float(lead[name])))}."
+            )
+        elif share > 1:
+            detail = (
+                f"{name} {verb} {m.fmt(abs(float(lead[name])))}, more than the whole "
+                f"{'rise' if rose else 'fall'}: other {plural_label(best.column)} went the "
+                "other way."
+            )
+        else:
+            detail = (
+                f"{name} {verb} the most: {m.fmt(abs(float(lead[name])))}, "
+                f"{format_percent(share)} of the {'rise' if rose else 'fall'}."
+            )
+
+    if not averaging:
+        for name in named.abs().sort_values(ascending=False).head(3).index:
+            effect = float(named[name])
+            if name in best.before.index:
+                points.append(
+                    f"{name}: {_signed(m, effect)} ({m.fmt(float(best.before[name]))} → "
+                    f"{m.fmt(float(best.after[name]))})"
+                )
+            else:
+                points.append(f"{name}: {_signed(m, effect)}")
+        # Revenue with a units column: was it selling more, or charging more?
+        if m.how == "sum" and m.column:
+            metrics = numeric_metrics(data.df, data.profile)
+            pairs = [
+                r for r in find_ratio(data.df, metrics) if r[0] == m.column and r[3] == "money"
+            ]
+            split = price_volume(m, fb, fa, pairs[0][1]) if pairs else None
+            if split:
+                units = lower_label(split.units_column)
+                unit_change = split.units_after / split.units_before - 1
+                price_change = split.price_after / split.price_before - 1
+                points.append(
+                    f"{'More' if unit_change >= 0 else 'Fewer'} {units} "
+                    f"({'+' if unit_change >= 0 else '−'}{format_percent(unit_change)}): "
+                    f"{_signed(m, split.volume)}"
+                )
+                points.append(
+                    f"{'Higher' if price_change >= 0 else 'Lower'} {m.noun} per unit "
+                    f"({'+' if price_change >= 0 else '−'}{format_percent(price_change)}): "
+                    f"{_signed(m, split.price)}"
+                )
+
+    # Waterfall: start, the biggest steps, the rest combined, end. Steps too small to see
+    # are folded into the rest.
+    ordered = effects.reindex(effects.abs().sort_values(ascending=False).index)
+    big = ordered[ordered.abs() >= TINY * abs(change)]
+    shown = big.head(TOP_STEPS)
+    steps = [(str(n), float(v)) for n, v in shown.items()]
+    leftover = ordered.drop(shown.index)
+    if len(leftover) and abs(float(leftover.sum())) >= TINY * abs(change):
+        steps.append((f"{len(leftover)} others", float(leftover.sum())))
+    steps.sort(key=lambda item: item[1], reverse=True)
+    chart = ChartSpec(
+        id="answer",
+        kind="waterfall",
+        title=f"What changed {m.what_lower}{focus}, by {humanize_column(best.column).lower()}",
+        caption=f"From {m.fmt(vb)} in {span_b} to {m.fmt(va)} in {span_a}.",
+        reading=(
+            "The first and last bars are the two totals. Each bar between shows how much one "
+            f"{group_noun} added (up) or took away (down). The scale does not start at zero, "
+            "so small changes stay visible."
+        ),
+        value_label=m.what,
+        value_format=value_format(Inputs(data.df, m, None, [])),
+        categories=[span_b, *[str(n) for n, _ in steps], span_a],
+        series=[
+            ChartSeries(
+                name=m.what,
+                values=[clean_number(vb), *[clean_number(v) for _, v in steps], clean_number(va)],
+            )
+        ],
+    )
+
+    follow: list[Question] = []
+    if not lead.empty and not averaging:
+        name = str(lead.abs().idxmax())
+        if len([c for c in columns if c != best.column]) >= 1:
+            follow.append(
+                Question(kind="why", measure=m.id, how=m.how, before=before, after=after,
+                         filters=[*q.filters, f"{best.column}={name}"])
+            )  # fmt: skip
+    follow.append(
+        Question(kind="growth", measure=m.id, how=m.how, group=best.column, before=before,
+                 after=after, filters=q.filters)
+    )  # fmt: skip
+    q = q.model_copy(update={"group": q.group})
+    return _answer(data, q, headline, detail, chart, follow, points)
+
+
 # --- entry points --------------------------------------------------------------------------
 
-ANSWERS = {"top": _top, "growth": _growth, "compare": _compare, "peak": _peak}
+ANSWERS = {"top": _top, "growth": _growth, "compare": _compare, "peak": _peak, "why": _why}
 
 
 def answer(session_id: str, question: Question) -> Answer:
     data = _load(session_id, question)
     if data.df.empty:
         raise AppError("INVALID_QUESTION", "No rows match that choice.")
+    if question.grain and question.grain != data.grain:
+        # Months or quarters asked for by name ("Why was May 2020 low?").
+        if question.grain not in FREQ or data.time is None:
+            raise AppError("INVALID_QUESTION", "Pick years, quarters or months.")
+        freq = FREQ[question.grain]
+        observed = data.df[data.time].dropna().dt.to_period(freq).unique()
+        data.grain = question.grain
+        data.periods = pd.PeriodIndex(sorted(observed), freq=freq)
     return ANSWERS[question.kind](data, question)
 
 
@@ -439,6 +662,8 @@ def options(session_id: str) -> QuestionOptions:
         suggestions.append(Question(kind="growth", group=best))
     if two_periods:
         suggestions.append(Question(kind="compare"))
+        if m.how in EXPLAINABLE and data.groups:
+            suggestions.append(Question(kind="why"))
     if data.time:
         suggestions.append(Question(kind="peak"))
     others = [g for g in data.groups if g != best]

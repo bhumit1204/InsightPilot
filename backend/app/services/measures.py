@@ -201,7 +201,7 @@ def _has_word(name: str, choices: set[str]) -> bool:
     return any(w in choices for w in words(name))
 
 
-def _numeric_metrics(df: pd.DataFrame, profile: dict) -> list[str]:
+def numeric_metrics(df: pd.DataFrame, profile: dict) -> list[str]:
     """Columns of numbers worth measuring: not map coordinates, codes or class numbers."""
     return [
         c["name"]
@@ -214,7 +214,7 @@ def _numeric_metrics(df: pd.DataFrame, profile: dict) -> list[str]:
     ]
 
 
-def _find_ratio(df: pd.DataFrame, metrics: list[str], rate_column: str | None = None):
+def find_ratio(df: pd.DataFrame, metrics: list[str], rate_column: str | None = None):
     """(numerator, denominator, label, kind) for a rate column, or every pair when None."""
     found = []
     for top_words, bottom_words, rate_words, label, kind in RATIOS:
@@ -256,7 +256,7 @@ def _choices_for_column(df: pd.DataFrame, name: str, metrics: list[str]) -> list
         ]
     if prefers_average(name) or (words(name) or [""])[-1] in PRICE_LEVELS:
         methods: list[Method] = []
-        ratios = _find_ratio(df, metrics, rate_column=name)
+        ratios = find_ratio(df, metrics, rate_column=name)
         if ratios:
             top, bottom, _, _ = ratios[0]
             methods.append(
@@ -291,18 +291,18 @@ def _choices_for_column(df: pd.DataFrame, name: str, metrics: list[str]) -> list
 
 def measure_choices(df: pd.DataFrame, profile: dict) -> list[MeasureChoice]:
     """Every measure the user can pick, with its methods, best first."""
-    metrics = _numeric_metrics(df, profile)
+    metrics = numeric_metrics(df, profile)
     choices = [
         MeasureChoice(name, humanize_column(name), _choices_for_column(df, name, metrics))
         for name in metrics
     ]
     # Rates that can be worked out but have no column of their own: "Click-through rate".
     covered = {
-        _find_ratio(df, metrics, rate_column=c.id)[0][:2]
+        find_ratio(df, metrics, rate_column=c.id)[0][:2]
         for c in choices
         if any(m.how == "ratio" for m in c.methods)
     }
-    for top, bottom, label, _kind in _find_ratio(df, metrics):
+    for top, bottom, label, _kind in find_ratio(df, metrics):
         if (top, bottom) not in covered:
             reason = f"Worked out as {lower_label(top)} ÷ {lower_label(bottom)}."
             choices.append(
@@ -363,7 +363,7 @@ def build_measure(
 
     indian = context.get("region") == "India" or context.get("currency") == "INR"
     details = {c["name"]: c["details"] for c in profile["column_details"]}
-    metrics = _numeric_metrics(df, profile)
+    metrics = numeric_metrics(df, profile)
 
     if choice.id == ROWS:
         return Measure(ROWS, "count", "Records", "records", None, indian), choice
@@ -383,8 +383,8 @@ def build_measure(
             column, denominator = column.removeprefix(RATIO_PREFIX).split("/", 1)
             label = choice.label
         else:
-            column, denominator, _, _ = _find_ratio(df, metrics, rate_column=choice.id)[0]
-        kind = next(k for t, b, _, k in _find_ratio(df, metrics) if (t, b) == (column, denominator))
+            column, denominator, _, _ = find_ratio(df, metrics, rate_column=choice.id)[0]
+        kind = next(k for t, b, _, k in find_ratio(df, metrics) if (t, b) == (column, denominator))
         if not choice.id.startswith(RATIO_PREFIX):
             label = humanize_column(choice.id)
 

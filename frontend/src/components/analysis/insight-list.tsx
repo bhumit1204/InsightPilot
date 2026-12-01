@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, Lightbulb } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, HelpCircle, Lightbulb } from "lucide-react";
 
-import type { InsightCard } from "@/lib/api/client";
+import type { InsightCard, Question } from "@/lib/api/client";
 
 import { showChart } from "./show-chart";
 
@@ -13,7 +13,13 @@ const SPOKEN = { up: "Rise", down: "Fall", neutral: "Finding" };
  * The key findings, most important first. Up and down are shown with arrows, not
  * red and green: whether a rise is good depends on what is rising (sales or costs).
  */
-export function InsightList({ insights }: { insights: InsightCard[] }) {
+export function InsightList({
+  insights,
+  onWhy,
+}: {
+  insights: InsightCard[];
+  onWhy?: (question: Question) => void;
+}) {
   return (
     <ol className="grid gap-3 md:grid-cols-2">
       {insights.map((card, index) => {
@@ -33,18 +39,30 @@ export function InsightList({ insights }: { insights: InsightCard[] }) {
             <div className="flex flex-col gap-1">
               <p className={index === 0 ? "text-lg font-bold" : "font-bold"}>{card.headline}</p>
               {card.detail && <p className="text-sm text-ink-muted">{card.detail}</p>}
-              {card.chart_id && (
-                <a
-                  href={`#chart-${card.chart_id}`}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    showChart(card.chart_id!);
-                  }}
-                  className="self-start text-sm text-chart-blue underline-offset-4 hover:underline"
-                >
-                  See the chart
-                </a>
-              )}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                {card.chart_id && (
+                  <a
+                    href={`#chart-${card.chart_id}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      showChart(card.chart_id!);
+                    }}
+                    className="self-start text-sm text-chart-blue underline-offset-4 hover:underline"
+                  >
+                    See the chart
+                  </a>
+                )}
+                {card.why && onWhy && (
+                  <button
+                    type="button"
+                    onClick={() => onWhy(card.why!)}
+                    className="inline-flex items-center gap-1 text-sm font-semibold text-chart-blue underline-offset-4 hover:underline"
+                  >
+                    <HelpCircle aria-hidden className="size-4" />
+                    Why?
+                  </button>
+                )}
+              </div>
             </div>
           </li>
         );

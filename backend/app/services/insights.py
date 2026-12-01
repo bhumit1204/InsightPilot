@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from app.models.analysis import InsightCard
+from app.models.analysis import InsightCard, Question
 from app.services.analysis_inputs import FREQ, Grouping, Inputs, full_periods, group_totals
 from app.services.wording import (
     GRAIN_NOUNS,
@@ -71,6 +71,31 @@ def _by_period(inputs: Inputs, grain: str, frame: pd.DataFrame | None = None) ->
     return inputs.measure.aggregate_by(frame, key).reindex(periods)
 
 
+EXPLAINABLE = ("sum", "count", "latest", "mean", "ratio")
+
+
+def _why(
+    inputs: Inputs, before: pd.Period, after: pd.Period, grain: str, extra: str | None = None
+) -> Question | None:
+    """The "Why?" question for a change between two periods."""
+    m = inputs.measure
+    if m.how not in EXPLAINABLE or not inputs.groupings:
+        return None
+    # Inside one group, another column is needed to explain the change.
+    if extra and len(inputs.groupings) < 2:
+        return None
+    filters = [*inputs.filters, extra] if extra else inputs.filters
+    return Question(
+        kind="why",
+        measure=m.id,
+        how=m.how,
+        before=str(before),
+        after=str(after),
+        grain=grain,
+        filters=filters,
+    )
+
+
 def year_over_year(inputs: Inputs) -> list[Fact]:
     years = _by_period(inputs, "yearly").dropna()
     if len(years) < 2:
@@ -91,6 +116,7 @@ def year_over_year(inputs: Inputs) -> list[Fact]:
                 ),
                 direction=_direction(change),
                 chart_id="trend",
+                why=_why(inputs, prev_year, year, "yearly"),
             ),
         )
     ]
@@ -120,6 +146,7 @@ def latest_change(inputs: Inputs) -> list[Fact]:
                 detail=f"{inputs.measure.what}: {m.fmt(after)}, against {m.fmt(before)}.",
                 direction=_direction(change),
                 chart_id="trend",
+                why=_why(inputs, prev, last, grain),
             ),
         )
     ]
@@ -139,6 +166,17 @@ def _local_typical(values: pd.Series) -> pd.Series:
         around = pd.concat([values.iloc[max(0, i - 3) : i], values.iloc[i + 1 : i + 4]])
         typical.append(float(around.median()))
     return pd.Series(typical, index=values.index)
+
+
+def _reference(values: pd.Series, period: pd.Period) -> pd.Period:
+    """What to explain an unusual period against: the same time a year earlier, if there is
+    data for it (May 2020 against May 2019), else the period before."""
+    steps = {"M": 12, "Q": 4, "W": 52, "D": 364}.get(period.freqstr[0], 1)
+    year_before = period - steps
+    if year_before in values.index:
+        return year_before
+    earlier = [p for p in values.index if p < period]
+    return earlier[-1] if earlier else period
 
 
 def unusual_periods(inputs: Inputs) -> list[Fact]:
@@ -171,6 +209,7 @@ def unusual_periods(inputs: Inputs) -> list[Fact]:
                     ),
                     direction="down",
                     chart_id="trend",
+                    why=_why(inputs, _reference(values, low_period), low_period, grain),
                 ),
             )
         )
@@ -189,6 +228,7 @@ def unusual_periods(inputs: Inputs) -> list[Fact]:
                     ),
                     direction="up",
                     chart_id="trend",
+                    why=_why(inputs, _reference(values, high_period), high_period, grain),
                 ),
             )
         )
@@ -298,6 +338,7 @@ def movers(inputs: Inputs, grouping: Grouping, chart_id: str) -> list[Fact]:
                     ),
                     direction="down",
                     chart_id=chart_id,
+                    why=_why(inputs, prev_year, year, "yearly", f"{grouping.column}={worst}"),
                 ),
             )
         )
@@ -316,6 +357,7 @@ def movers(inputs: Inputs, grouping: Grouping, chart_id: str) -> list[Fact]:
                     ),
                     direction="up",
                     chart_id=chart_id,
+                    why=_why(inputs, prev_year, year, "yearly", f"{grouping.column}={best}"),
                 ),
             )
         )

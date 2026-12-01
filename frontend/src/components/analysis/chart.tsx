@@ -217,7 +217,131 @@ function escape(text: string): string {
   );
 }
 
+/** "+₹2.8 crore" / "−₹62.4 lakh": the steps of a waterfall carry their sign. */
+function signed(value: number | null | undefined, spec: ChartSpec): string {
+  if (value === null || value === undefined) return "No data";
+  const text = formatChartValue(Math.abs(value), spec.value_format);
+  return `${value >= 0 ? "+" : "−"}${text}`;
+}
+
+/**
+ * Waterfall: the first and last bars are totals; each bar between floats, starting where
+ * the last one ended, rising for an increase and falling for a decrease. Built from stacked
+ * bars with an invisible base. The scale is cut so small changes stay visible; the reading
+ * line under the chart says so.
+ */
+function waterfallOption(spec: ChartSpec, colors: ChartColors, wide: boolean): EChartsCoreOption {
+  const fmt = spec.value_format;
+  const values = (spec.series[0]?.values ?? []).map((v) => v ?? 0);
+  const last = values.length - 1;
+  const base: (number | null)[] = [];
+  const up: (number | null)[] = [];
+  const down: (number | null)[] = [];
+  const total: (number | null)[] = [];
+  let running = values[0] ?? 0;
+  values.forEach((value, i) => {
+    if (i === 0 || i === last) {
+      base.push(null);
+      up.push(null);
+      down.push(null);
+      total.push(value);
+      return;
+    }
+    total.push(null);
+    base.push(value >= 0 ? running : running + value);
+    up.push(value >= 0 ? value : null);
+    down.push(value < 0 ? -value : null);
+    running += value;
+  });
+  const bottoms = values.map((v, i) => (i === 0 || i === last ? v : (base[i] ?? 0)));
+  const tops = values.map((v, i) => (i === 0 || i === last ? v : (base[i] ?? 0) + Math.abs(v)));
+  const low = Math.min(...bottoms);
+  const high = Math.max(...tops);
+  const pad = (high - low) * 0.15 || Math.abs(high) * 0.05;
+  const axisMin = low > 0 ? Math.max(0, low - pad) : undefined;
+
+  const label = (i: number) =>
+    i === 0 || i === last
+      ? formatChartValue(values[i], fmt)
+      : signed(spec.series[0]?.values[i], spec);
+  const bar = (name: string, data: (number | null)[], color: string, radius = 4) => ({
+    type: "bar",
+    name,
+    stack: "waterfall",
+    data,
+    barMaxWidth: 48,
+    itemStyle: { color, borderRadius: radius },
+    label: {
+      // On a phone the step labels collide; tapping a bar or "Show numbers" gives them.
+      show: wide || name === "Total",
+      position: "top",
+      color: colors.ink,
+      fontFamily: FONT,
+      fontSize: 12,
+      formatter: (p: { dataIndex: number }) => label(p.dataIndex),
+    },
+    emphasis: { itemStyle: { opacity: 0.85 } },
+  });
+  return {
+    grid: { left: 8, right: 16, top: 48, bottom: 8, containLabel: true },
+    legend: {
+      top: 0,
+      left: 0,
+      data: ["Total", "Increase", "Decrease"],
+      icon: "roundRect",
+      itemWidth: 12,
+      itemHeight: 12,
+      textStyle: { color: colors.ink, fontFamily: FONT },
+    },
+    tooltip: {
+      trigger: "item",
+      ...tooltipBox(colors),
+      formatter: (p: { name: string; dataIndex: number }) =>
+        `<div style="font-weight:700;margin-bottom:2px">${escape(p.name)}</div>${label(p.dataIndex)}`,
+    },
+    xAxis: {
+      type: "category",
+      data: spec.categories,
+      axisLine: { lineStyle: { color: colors.rule } },
+      axisTick: { show: false },
+      axisLabel: {
+        color: colors.ink,
+        fontFamily: FONT,
+        interval: 0,
+        rotate: wide ? 0 : 35,
+        width: wide ? 96 : 80,
+        overflow: "truncate",
+      },
+    },
+    yAxis: {
+      type: "value",
+      min: axisMin,
+      splitLine: { lineStyle: { color: colors.rule, opacity: 0.6 } },
+      axisLabel: {
+        color: colors.muted,
+        fontFamily: FONT,
+        formatter: (v: number) => formatAxisValue(v, fmt),
+      },
+    },
+    series: [
+      {
+        type: "bar",
+        name: "base",
+        stack: "waterfall",
+        data: base,
+        silent: true,
+        itemStyle: { color: "transparent" },
+        tooltip: { show: false },
+      },
+      bar("Total", total, colors.series[0]),
+      bar("Increase", up, colors.series[2]),
+      bar("Decrease", down, colors.series[1]),
+    ],
+  };
+}
+
 function chartHeight(spec: ChartSpec): number {
+  if (spec.kind === "waterfall") return 340;
   if (spec.kind === "bar" && spec.horizontal)
     return Math.max(160, spec.categories.length * 40 + 40);
   return spec.series.length > 1 ? 320 : 280;
@@ -234,7 +358,12 @@ export function Chart({ spec }: { spec: ChartSpec }) {
 
   const option = useMemo(() => {
     if (!colors) return null;
-    const base = spec.kind === "line" ? lineOption(spec, colors, wide) : barOption(spec, colors);
+    const base =
+      spec.kind === "line"
+        ? lineOption(spec, colors, wide)
+        : spec.kind === "waterfall"
+          ? waterfallOption(spec, colors, wide)
+          : barOption(spec, colors);
     return {
       ...base,
       animationDuration: 400,
@@ -331,7 +460,9 @@ function ChartTable({ spec }: { spec: ChartSpec }) {
               </th>
               {spec.series.map((s) => (
                 <td key={s.name} className="px-3 py-1.5 text-right tabular-nums">
-                  {formatChartValue(s.values[row], spec.value_format)}
+                  {spec.kind === "waterfall" && row > 0 && row < spec.categories.length - 1
+                    ? signed(s.values[row], spec)
+                    : formatChartValue(s.values[row], spec.value_format)}
                 </td>
               ))}
             </tr>
