@@ -22,6 +22,11 @@ export type DataContext = Schemas["DataContext"];
 export type ContextOptions = Schemas["ContextOptions"];
 export type ContextResponse = Schemas["ContextResponse"];
 export type ContextUpdate = Schemas["ContextUpdate"];
+export type Analysis = Schemas["Analysis"];
+export type ChartSpec = Schemas["ChartSpec"];
+export type ChartSeries = Schemas["ChartSeries"];
+export type InsightCard = Schemas["InsightCard"];
+export type ValueFormat = Schemas["ValueFormat"];
 
 /** Must match MAX_UPLOAD_MB on the backend; checked here first so people wait less. */
 export const MAX_UPLOAD_MB = 50;

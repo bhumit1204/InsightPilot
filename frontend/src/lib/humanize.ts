@@ -13,6 +13,10 @@ const UNITS: Record<string, string> = {
   sgd: "SGD",
   pct: "%",
   percent: "%",
+  c: "°C",
+  f: "°F",
+  kg: "kg",
+  km: "km",
 };
 
 function words(name: string): string[] {
@@ -31,6 +35,8 @@ export function humanizeColumn(name: string): string {
   if (parts.length > 1 && last && UNITS[last]) {
     unit = UNITS[last];
     parts.pop();
+    // "salary_in_usd" -> "Salary (USD)"
+    if (parts.length > 1 && parts.at(-1) === "in") parts.pop();
   }
   const label = parts.map((w) => (w === "id" ? "ID" : w)).join(" ");
   const capitalised = label.charAt(0).toUpperCase() + label.slice(1);
@@ -63,7 +69,11 @@ export function recordNoun(domain: string, count: number): string {
 }
 
 /** Measures where adding values up means nothing: an average describes them better. */
-const AVERAGE_WORDS = ["price", "rate", "salary", "age", "rating", "score", "percent", "pct", "margin", "discount", "tenure"];
+const AVERAGE_WORDS = [
+  "price", "rate", "salary", "age", "rating", "score", "percent", "pct", "margin", "discount",
+  "tenure", "temperature", "temp", "length", "width", "height", "weight", "depth", "humidity",
+  "speed",
+];
 
 export function prefersAverage(column: string): boolean {
   const parts = words(column);
@@ -87,4 +97,42 @@ export function formatMoney(value: number, currency: string | null | undefined):
 
 function trim(value: number): string {
   return value >= 100 ? formatNumber(Math.round(value)) : String(Math.round(value * 10) / 10);
+}
+
+/**
+ * Large plain numbers in words people say: 504 crore in India, 5.04 billion elsewhere.
+ * Small numbers stay exact.
+ */
+export function formatBig(value: number, indian: boolean): string {
+  const abs = Math.abs(value);
+  if (indian) {
+    if (abs >= 1e7) return `${trim(value / 1e7)} crore`;
+    if (abs >= 1e5) return `${trim(value / 1e5)} lakh`;
+  } else if (abs >= 1e6) {
+    return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 2 })
+      .format(value)
+      .replace("K", " thousand")
+      .replace("M", " million")
+      .replace("B", " billion")
+      .replace("T", " trillion");
+  }
+  return formatNumber(abs >= 100 ? Math.round(value) : Math.round(value * 100) / 100);
+}
+
+/** Nouns that read well in "across 6 products and 4 regions". Anything else is named as is. */
+const PLURAL_SAFE = new Set([
+  "region", "product", "category", "city", "state", "country", "branch", "store", "shop",
+  "department", "vendor", "supplier", "customer", "client", "channel", "segment", "brand",
+  "team", "continent", "location", "zone", "outlet", "warehouse", "item", "service", "plan",
+  "campaign", "source", "platform", "office", "site", "market", "type", "group", "class",
+]);
+
+/** "region" -> "4 regions"; "STRSTATE" -> "41 different Strstate values". */
+export function countPhrase(name: string, count: number): string {
+  const parts = words(name).filter((w) => !UNITS[w]);
+  const head = parts.at(-1) ?? "";
+  if (parts.length && parts.length <= 2 && PLURAL_SAFE.has(head)) {
+    return `${formatNumber(count)} ${pluralColumn(name, count)}`;
+  }
+  return `${formatNumber(count)} different ${humanizeColumn(name)} values`;
 }

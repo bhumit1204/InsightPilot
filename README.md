@@ -4,7 +4,7 @@
 
 InsightPilot is a data analyst assistant for small businesses and non-technical teams. Upload any CSV (sales, HR, expenses) and it profiles the data, builds charts, writes plain-language insights, answers your questions, and explains unusual jumps and dips using the data itself and news from that time.
 
-> **Status:** early development. Phases 1–4 of 15 are complete: upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically and describes it in one plain sentence. See the [roadmap](#roadmap) for what works today.
+> **Status:** early development. Phases 1–5 of 15 are complete: upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, describes it in one plain sentence, and shows the charts and findings that matter. See the [roadmap](#roadmap) for what works today.
 
 ---
 
@@ -48,7 +48,7 @@ InsightPilot is built in two versions.
 | Rule-based context guess: domain, region, main metric | v1 | Done |
 | Web app: drag-and-drop upload, sample datasets, light and dark themes | v1 | Done |
 | Automatic tidy-up with undo, and a one-sentence summary of the data | v1 | Done |
-| Auto-generated charts and rule-based insights | v1 | Planned |
+| Auto-generated charts and rule-based insights | v1 | Done |
 | Sentence-style question builder and suggested questions | v1 | Planned |
 | "Why did this change?" driver breakdown | v1 | Planned |
 | Anomaly detection with holiday and data-gap checks | v1 | Planned |
@@ -185,6 +185,7 @@ npm run build
 | POST | `/api/sessions/{session_id}/clean/reset` | Undo all fixes and rebuild from the original upload |
 | GET | `/api/sessions/{session_id}/context` | Guessed domain, region, main metric and time grain, with the options for each field |
 | PUT | `/api/sessions/{session_id}/context` | Confirm the context, optionally changing any field |
+| GET | `/api/sessions/{session_id}/analysis` | Up to 4 charts and 5 plain-language insights, worked out from the data (cached; rebuilt after a fix or a context change) |
 
 Example response from `POST /api/sessions`:
 
@@ -262,6 +263,16 @@ Without any AI, InsightPilot guesses the domain from column names, the region fr
 
 The guess becomes the overview's title, for example "Retail sales, India", with a Change link. Only when the guess is weak does the app ask the user to pick the closest match.
 
+### Charts and insights
+
+No AI is involved: every chart and sentence comes from rules over exact numbers.
+
+- **Charts (up to 4):** the main measure over time; a breakdown by the most telling group (bars, biggest first, small groups combined into "N others"); the top 3 groups over time; a second breakdown, or how the values are spread.
+- **Totals or averages:** amounts like revenue are added up; prices, salaries, ratings and temperatures are averaged. Groups with fewer than 30 rows are left out of averages.
+- **Fair comparisons:** a part-filled first or last month is left out of trends, and the chart says so.
+- **Insights (up to 5):** change on the previous year, the latest change, unusually low or high periods (compared with the months around them), the leading group, how concentrated the total is, and the groups that grew or fell the most.
+- **Plain numbers:** ₹4.4 crore and ₹10.5 lakh for Indian data, $1.2 million elsewhere.
+
 ### Session storage
 
 Each upload gets its own folder:
@@ -274,6 +285,7 @@ Each upload gets its own folder:
 | `profile.json` | Types, roles, statistics and warnings |
 | `context.json` | Domain, region, main metric and time grain |
 | `type_overrides.json`, `cleaning_log.json` | Type choices and fixes, made automatically or by the user |
+| `analysis.json` | Charts and insights, cleared whenever the data or context changes |
 
 All errors use one format:
 
@@ -290,8 +302,8 @@ All errors use one format:
 | 2 | Upload and storage | v1 | Done |
 | 3 | Profiling, cleaning and rule-based context | v1 | Done |
 | 4 | Frontend foundations | v1 | Done |
-| 5 | Charts and template insights | v1 | Next |
-| 6 | Intent engine and question builder | v1 | |
+| 5 | Charts and template insights | v1 | Done |
+| 6 | Intent engine and question builder | v1 | Next |
 | 7 | "Why did this change?" analysis | v1 | |
 | 8 | Anomaly detection and internal checks | v1 | |
 | 9 | Keyword news around anomalies | v1 | |

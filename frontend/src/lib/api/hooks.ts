@@ -22,6 +22,7 @@ export const queryKeys = {
   profile: (id: string) => ["session", id, "profile"] as const,
   context: (id: string) => ["session", id, "context"] as const,
   cleanLog: (id: string) => ["session", id, "clean-log"] as const,
+  analysis: (id: string) => ["session", id, "analysis"] as const,
 };
 
 const path = (sessionId: string) => ({ params: { path: { session_id: sessionId } } });
@@ -90,13 +91,26 @@ export function useCleanLog(sessionId: string) {
   });
 }
 
-/** After the data changes, the context may change too (for example, a dropped metric). */
+/** Charts and insights, worked out on the server from the tidied data and its context. */
+export function useAnalysis(sessionId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.analysis(sessionId),
+    queryFn: () => unwrap(api.GET("/api/sessions/{session_id}/analysis", path(sessionId))),
+    enabled,
+  });
+}
+
+/**
+ * After the data changes, the context may change too (for example, a dropped metric),
+ * and the charts are rebuilt from the new data.
+ */
 function useRefreshAfterCleaning(sessionId: string) {
   const client = useQueryClient();
   return (profile: Profile) => {
     client.setQueryData(queryKeys.profile(sessionId), profile);
     void client.invalidateQueries({ queryKey: queryKeys.context(sessionId) });
     void client.invalidateQueries({ queryKey: queryKeys.cleanLog(sessionId) });
+    void client.invalidateQueries({ queryKey: queryKeys.analysis(sessionId) });
   };
 }
 
@@ -124,6 +138,8 @@ export function useConfirmContext(sessionId: string) {
       unwrap(api.PUT("/api/sessions/{session_id}/context", { ...path(sessionId), body: update })),
     onSuccess: (response: ContextResponse) => {
       client.setQueryData(queryKeys.context(sessionId), response);
+      // A new main measure or region changes every chart.
+      void client.invalidateQueries({ queryKey: queryKeys.analysis(sessionId) });
     },
   });
 }

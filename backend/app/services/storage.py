@@ -19,7 +19,8 @@ PROFILE_FILE = "profile.json"  # derived: types, roles, stats, warnings
 TYPE_OVERRIDES_FILE = "type_overrides.json"  # column types the user set by hand
 CLEANING_LOG_FILE = "cleaning_log.json"  # every cleaning fix applied, in order
 CONTEXT_FILE = "context.json"  # what the data is about: domain, region, main metric
-DERIVED_FILES = (TYPED_FILE, PROFILE_FILE)
+ANALYSIS_FILE = "analysis.json"  # derived: charts and insight cards
+DERIVED_FILES = (TYPED_FILE, PROFILE_FILE, ANALYSIS_FILE)
 
 
 def new_session_id() -> str:
@@ -84,3 +85,8 @@ def clear_derived(session_id: str) -> None:
     folder = get_existing_session(session_id)
     for name in DERIVED_FILES:
         (folder / name).unlink(missing_ok=True)
+
+
+def clear_analysis(session_id: str) -> None:
+    """Charts and insights depend on the context too: rebuild them when it changes."""
+    (get_existing_session(session_id) / ANALYSIS_FILE).unlink(missing_ok=True)

@@ -107,3 +107,32 @@ def test_retail_and_hr_sample_types():
     assert hr_types["hire_date"] == "datetime"
     assert hr_types["exit_date"] == "datetime"
     assert hr_types["annual_salary_inr"] == "numeric"
+
+
+def test_european_decimal_commas():
+    info, parsed = infer_column("umsatz", pd.Series(["1.234,56", "987,10", "2.001,00"]))
+    assert info.details["decimal_comma"] is True
+    assert parsed.tolist() == [1234.56, 987.1, 2001.0]
+
+
+def test_english_thousands_are_not_decimals():
+    _, parsed = infer_column("x", pd.Series(["1,200", "300", "45,000"]))
+    assert parsed.tolist() == [1200, 300, 45000]
+
+
+def test_two_digit_years_stay_in_the_past():
+    info, parsed = infer_column("opened", pd.Series(["7/1/62", "8/31/64", "3/15/05"]))
+    assert info.inferred_type == "datetime"
+    assert parsed.dt.year.tolist() == [1962, 1964, 2005]
+
+
+def test_year_columns_become_dates():
+    info, parsed = infer_column("work_year", pd.Series([2020, 2021, 2022]))
+    assert info.inferred_type == "datetime"
+    assert info.details["from_year"] is True
+    assert parsed.dt.year.tolist() == [2020, 2021, 2022]
+
+
+def test_large_numbers_named_year_are_not_converted():
+    info, _ = infer_column("year", pd.Series([150000, 98000]))
+    assert info.inferred_type == "numeric"

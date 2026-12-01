@@ -74,7 +74,9 @@ export function ContextEditor({
             disabled={options.metrics.length === 0}
             onChange={(e) => setMetric(e.target.value)}
           >
-            {options.metrics.length === 0 && <option value="">No number columns</option>}
+            <option value="">
+              {options.metrics.length === 0 ? "No number columns" : "None"}
+            </option>
             {options.metrics.map((m) => (
               <option key={m} value={m}>
                 {humanizeColumn(m)}

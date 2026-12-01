@@ -12,6 +12,14 @@ import pandas as pd
 PARSE_THRESHOLD = 0.95
 DATE_SAMPLE_SIZE = 2000
 
+YEAR_NAME_PATTERN = re.compile(
+    r"(^|[_\s])(year|yr|fy)$|^year[_\s]|^(work|fiscal|financial)[_\s]?year", re.IGNORECASE
+)
+
+# "1.234,56" (Europe) versus "1,234.56" (India, UK, US): decided per column from its values.
+EURO_NUMBER = re.compile(r"^-?\d{1,3}(\.\d{3})+(,\d+)?$|^-?\d+,\d{1,2}$|^-?\d+,\d{4,}$")
+ENGLISH_NUMBER = re.compile(r"^-?\d{1,3}(,\d{2,3})+(\.\d+)?$|^-?\d+\.\d+$")
+
 CURRENCY_PATTERN = re.compile(r"(?:₹|\$|€|£|¥|\bRs\.?|\bINR\b|\bUSD\b)", re.IGNORECASE)
 TRUE_VALUES = {"true", "yes", "y", "t"}
 FALSE_VALUES = {"false", "no", "n", "f"}
@@ -29,6 +37,11 @@ DATE_FORMATS = [
     "%Y/%m/%d",
     "%d/%m/%Y %H:%M",
     "%m/%d/%Y %H:%M",
+    # Two-digit years: 69-99 become 19xx and 00-68 become 20xx, so "7/1/62" is 1962.
+    "%d/%m/%y",
+    "%m/%d/%y",
+    "%d-%m-%y",
+    "%d.%m.%y",
     "%d %b %Y",
     "%d-%b-%Y",
     "%b %d, %Y",
@@ -63,18 +76,27 @@ def parse_numeric(series: pd.Series) -> tuple[pd.Series, float, dict]:
     has_currency = bool(text.str.contains(CURRENCY_PATTERN, na=False).any())
     has_percent = bool(text.str.endswith("%", na=False).any())
 
-    cleaned = (
+    bare = (
         text.str.replace(CURRENCY_PATTERN, "", regex=True)
-        .str.replace(",", "", regex=False)
         .str.replace("%", "", regex=False)
         .str.replace(r"^\((.*)\)$", r"-\1", regex=True)  # accounting negatives: (1200) -> -1200
-        .str.strip()
+        .str.replace(r"\s+", "", regex=True)
     )
+    sample = bare.dropna().head(500)
+    euro = int(sample.str.fullmatch(EURO_NUMBER).sum())
+    english = int(sample.str.fullmatch(ENGLISH_NUMBER).sum())
+    decimal_comma = euro > english
+    if decimal_comma:
+        cleaned = bare.str.replace(".", "", regex=False).str.replace(",", ".", regex=False)
+    else:
+        cleaned = bare.str.replace(",", "", regex=False)
     parsed = pd.to_numeric(cleaned, errors="coerce")
 
     non_empty = int((text.fillna("") != "").sum())
     ratio = float(parsed.notna().sum() / non_empty) if non_empty else 0.0
     details = {"currency": has_currency, "percent": has_percent}
+    if decimal_comma:
+        details["decimal_comma"] = True
     return parsed, ratio, details
 
 
@@ -104,7 +126,15 @@ def parse_datetime(series: pd.Series) -> tuple[pd.Series, float, dict]:
     else:
         parsed = pd.to_datetime(full_text, format="mixed", dayfirst=True, errors="coerce")
 
-    if best_format in ("%d/%m/%Y", "%d-%m-%Y", "%d/%m/%Y %H:%M"):
+    if best_format is None or "%y" in best_format:
+        # Two-digit years are read as 2000-2068, so "7/1/62" lands in 2062. A date that far in
+        # the future is almost always last century: move it back 100 years.
+        future = parsed > pd.Timestamp.now() + pd.DateOffset(years=1)
+        if future.any():
+            parsed = parsed.where(~future, parsed - pd.DateOffset(years=100))
+            details["shifted_century"] = int(future.sum())
+
+    if best_format in ("%d/%m/%Y", "%d-%m-%Y", "%d/%m/%Y %H:%M", "%d/%m/%y", "%d-%m-%y"):
         # Ambiguous if no value proves the order (a day above 12 would).
         details["dayfirst_ambiguous"] = bool((parsed.dt.day <= 12).all())
 
@@ -123,6 +153,18 @@ def parse_boolean(series: pd.Series) -> tuple[pd.Series, float]:
     return parsed, 1.0
 
 
+def _is_year_column(name: str, parsed: pd.Series) -> bool:
+    """A column named like "year" holding whole numbers between 1800 and 2100."""
+    if not YEAR_NAME_PATTERN.search(name.strip()):
+        return False
+    values = parsed.dropna()
+    return (
+        not values.empty
+        and bool((values % 1 == 0).all())
+        and bool(values.between(1800, 2100).all())
+    )
+
+
 def infer_column(name: str, series: pd.Series) -> tuple[ColumnType, pd.Series]:
     original = str(series.dtype)
 
@@ -134,6 +176,13 @@ def infer_column(name: str, series: pd.Series) -> tuple[ColumnType, pd.Series]:
         return ColumnType(name, "boolean", original), parsed
 
     parsed, ratio, details = parse_numeric(series)
+    if ratio >= PARSE_THRESHOLD and _is_year_column(name, parsed):
+        years = pd.to_datetime(
+            parsed.astype("Int64").astype("string"), format="%Y", errors="coerce"
+        )
+        return ColumnType(
+            name, "datetime", original, 1.0, {"format": "%Y", "from_year": True}
+        ), years
     if ratio >= PARSE_THRESHOLD:
         values = parsed.dropna().unique()
         if len(values) == 2 and set(values) <= {0, 1}:

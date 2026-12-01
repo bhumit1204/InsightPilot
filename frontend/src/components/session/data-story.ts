@@ -1,6 +1,13 @@
 import type { ColumnProfile, DataContext, Profile } from "@/lib/api/client";
-import { formatNumber, formatValue } from "@/lib/format";
-import { formatMoney, humanizeColumn, pluralColumn, prefersAverage, recordNoun } from "@/lib/humanize";
+import { formatNumber } from "@/lib/format";
+import {
+  countPhrase,
+  formatBig,
+  formatMoney,
+  humanizeColumn,
+  prefersAverage,
+  recordNoun,
+} from "@/lib/humanize";
 
 const monthYear = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -9,10 +16,20 @@ function month(value: string): string {
   return Number.isNaN(date.getTime()) ? value : monthYear.format(date);
 }
 
+// Calendar positions ("MONTH" 1-12, "DAY" 1-31) group data but describe nothing about it.
+const CALENDAR_PART = /^(month|day|weekday|week|quarter|hour|qtr)(_?(no|num|number))?$/i;
+
 /** Up to two category columns that make a good "across 4 regions and 6 products" phrase. */
 function groupings(profile: Profile): ColumnProfile[] {
   return profile.column_details
-    .filter((c) => c.role === "category" && c.stats.unique >= 2 && c.stats.unique <= 50)
+    .filter(
+      (c) =>
+        c.role === "category" &&
+        c.type !== "boolean" &&
+        c.stats.unique >= 2 &&
+        c.stats.unique <= 50 &&
+        !CALENDAR_PART.test(c.name.trim()),
+    )
     // The most varied groupings say the most: "6 products and 4 regions", not "2 statuses".
     .sort((a, b) => b.stats.unique - a.stats.unique)
     .slice(0, 2);
@@ -32,17 +49,15 @@ export function storySentence(profile: Profile, context: DataContext | undefined
 
   const time = profile.time;
   if (time?.start && time.end) {
-    const start = month(time.start);
-    const end = month(time.end);
+    // A "year" column holds whole years, so say "1952 to 2007", not "Jan 1952 to Jan 2007".
+    const yearsOnly = profile.column_details.find((c) => c.name === time.column)?.details.from_year;
+    const show = yearsOnly ? (v: string) => v.slice(0, 4) : month;
+    const start = show(time.start);
+    const end = show(time.end);
     sentence += start === end ? ` from ${start}` : ` from ${start} to ${end}`;
   }
 
-  const groups = groupings(profile).map((c) =>
-    // A cryptic name like "b" reads badly as "2 bs"; say "2 values of B" instead.
-    c.name.length < 3
-      ? `${formatNumber(c.stats.unique)} values of ${humanizeColumn(c.name)}`
-      : `${formatNumber(c.stats.unique)} ${pluralColumn(c.name, c.stats.unique)}`,
-  );
+  const groups = groupings(profile).map((c) => countPhrase(c.name, c.stats.unique));
   if (groups.length) sentence += `, across ${groups.join(" and ")}`;
   return `${sentence}.`;
 }
@@ -55,7 +70,8 @@ export function keyFigure(profile: Profile, context: DataContext | undefined): s
   const label = humanizeColumn(column.name);
   const isMoney = Boolean(column.details.currency) || /\((INR|USD|GBP|EUR|AED|SGD)\)$/.test(label);
   const currency = isMoney ? (context?.currency ?? null) : null;
-  const show = (v: number) => (isMoney ? formatMoney(v, currency) : formatValue(v));
+  const indian = context?.region === "India" || context?.currency === "INR";
+  const show = (v: number) => (isMoney ? formatMoney(v, currency) : formatBig(v, indian));
 
   if (prefersAverage(column.name) && column.stats.mean != null) {
     return `${label} averages ${show(column.stats.mean)}.`;

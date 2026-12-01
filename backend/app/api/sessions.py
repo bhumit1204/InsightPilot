@@ -5,12 +5,13 @@ from fastapi import APIRouter, File, Response, UploadFile, status
 
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.models.analysis import Analysis
 from app.models.cleaning import CleanLog, CleanRequest, CleanResult
 from app.models.common import ErrorResponse
 from app.models.context import ContextResponse, ContextUpdate
 from app.models.profile import Profile
 from app.models.session import SessionCreated, SessionInfo
-from app.services import cleaning, context_service, storage
+from app.services import analysis_service, cleaning, context_service, storage
 from app.services.profile_service import get_profile
 from app.services.session_service import create_session_from_bytes
 
@@ -103,3 +104,9 @@ def confirm_context(session_id: str, update: ContextUpdate) -> ContextResponse:
         context=context_service.update_context(session_id, update),
         options=context_service.get_options(session_id),
     )
+
+
+@router.get("/{session_id}/analysis", response_model=Analysis)
+def read_analysis(session_id: str) -> Analysis:
+    """Up to four charts and five plain-sentence insights about the main number."""
+    return analysis_service.get_analysis(session_id)

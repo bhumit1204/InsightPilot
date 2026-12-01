@@ -7,7 +7,16 @@ import pandas as pd
 
 from app.services.type_inference import ColumnType, infer_types
 
-ID_NAME_PATTERN = re.compile(r"(^id$|_id$|^id_|\bid\b|code$|_no$|number$)", re.IGNORECASE)
+ID_NAME_PATTERN = re.compile(
+    r"(^id$|_id$|^id_|\bid\b|code$|_no$|num$|number$|^zip|postal|pin_?code|phone|mobile)",
+    re.IGNORECASE,
+)
+CAMEL_ID_PATTERN = re.compile(r"[a-z](Id|ID)$")  # PassengerId, customerID
+# Numbers that name a position in the calendar, not an amount: group by them, never add them up.
+CALENDAR_PART_PATTERN = re.compile(
+    r"^(month|day|weekday|week|quarter|hour|day_of_week|dayofweek|qtr)(_?(no|num|number))?$",
+    re.IGNORECASE,
+)
 CATEGORY_MAX_UNIQUE = 50
 CATEGORY_MAX_RATIO = 0.05
 FREE_TEXT_MIN_LENGTH = 50
@@ -16,6 +25,7 @@ TOP_VALUES = 5
 MAX_GAPS_LISTED = 20
 
 GRAINS = [  # (name, pandas frequency, typical days between periods)
+    ("hourly", "h", 1 / 24),
     ("daily", "D", 1),
     ("weekly", "W", 7),
     ("monthly", "MS", 30.4),
@@ -36,7 +46,7 @@ def assign_role(info: ColumnType, series: pd.Series) -> str:
     n = len(non_null)
     n_unique = int(non_null.nunique())
     unique_ratio = n_unique / n if n else 0.0
-    id_like_name = bool(ID_NAME_PATTERN.search(info.name))
+    id_like_name = bool(ID_NAME_PATTERN.search(info.name) or CAMEL_ID_PATTERN.search(info.name))
 
     # One value in every row tells nothing: leave it out of charts and analysis.
     if n_unique <= 1:
@@ -48,8 +58,10 @@ def assign_role(info: ColumnType, series: pd.Series) -> str:
         return "category"
     if info.inferred_type == "numeric":
         is_integer = n > 0 and bool((non_null % 1 == 0).all())
-        if id_like_name and is_integer and unique_ratio > 0.95:
-            return "identifier"
+        if id_like_name and is_integer:
+            return "identifier"  # codes and IDs, even when they repeat (a provider ID per row)
+        if is_integer and CALENDAR_PART_PATTERN.match(info.name.strip()):
+            return "category"
         return "metric"
 
     # Text columns.
@@ -100,11 +112,18 @@ def column_stats(info: ColumnType, role: str, series: pd.Series) -> dict:
 
 def detect_grain(dates: pd.Series) -> dict:
     """Is the time column a regular series (daily, monthly...) and are any periods missing?"""
-    unique = pd.Series(dates.dropna().dt.normalize().unique()).sort_values()
+    raw = pd.Series(dates.dropna().unique()).sort_values()
+    if len(raw) < 3:
+        return {"grain": "unknown", "regular": False, "gaps": [], "missing_periods": 0}
+    # Several readings a day: measure the gaps in hours instead of whole days.
+    if raw.diff().dt.total_seconds().median() < 86_400:
+        unique = raw.dt.floor("h").drop_duplicates()
+    else:
+        unique = pd.Series(raw.dt.normalize().unique()).sort_values()
     if len(unique) < 3:
         return {"grain": "unknown", "regular": False, "gaps": [], "missing_periods": 0}
 
-    median_days = float(unique.diff().dt.days.median())
+    median_days = float(unique.diff().dt.total_seconds().median()) / 86_400
     name, freq, _ = min(GRAINS, key=lambda g: abs(g[2] - median_days))
 
     expected = pd.date_range(unique.min(), unique.max(), freq=freq)
@@ -125,9 +144,13 @@ def detect_grain(dates: pd.Series) -> dict:
     if not result["regular"]:
         # Transactions on random days: suggest a sensible grain for charts instead.
         result["grain"] = "irregular"
-        result["suggested_grain"] = (
-            "daily" if span_days <= 90 else "weekly" if span_days <= 730 else "monthly"
-        )
+        if median_days >= 300:
+            suggested = "yearly"  # e.g. one reading every five years
+        elif median_days >= 80:
+            suggested = "quarterly"
+        else:
+            suggested = "daily" if span_days <= 90 else "weekly" if span_days <= 730 else "monthly"
+        result["suggested_grain"] = suggested
         result |= {"gaps": [], "missing_periods": 0}
         return result
 

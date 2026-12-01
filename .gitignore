@@ -41,7 +41,7 @@ yarn-error.log*
 pnpm-debug.log*
 
 # ---------- App data (uploads, sessions, caches) ----------
-sessions/
+/sessions/
 backend/sessions/
 backend/data/
 uploads/

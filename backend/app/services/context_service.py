@@ -75,6 +75,11 @@ DOMAINS = {
             "interest",
             "loan",
             "ledger",
+            "ticker",
+            "stocks",
+            "volume",
+            "close",
+            "dividend",
         ],
     ),
     "marketing": (
@@ -242,11 +247,18 @@ def guess_region(raw: pd.DataFrame, column_names: list[str]) -> tuple[str, str |
     names_text = " ".join(_normalise(c) for c in column_names)
 
     currency, region, reasons = None, None, []
-    for pattern, code, place in CURRENCY_HINTS:
-        if pattern.search(sample_text) or pattern.search(names_text):
-            currency, region = code, place
-            reasons.append(f"Amounts use {code}.")
-            break
+    found = [
+        (code, place)
+        for pattern, code, place in CURRENCY_HINTS
+        if pattern.search(sample_text) or pattern.search(names_text)
+    ]
+    if len(found) > 1:
+        # Several currencies (a global salary survey, say): no single country fits.
+        reasons.append(f"Amounts use several currencies ({', '.join(c for c, _ in found[:4])}).")
+        return "Global", None, reasons
+    if found:
+        currency, region = found[0]
+        reasons.append(f"Amounts use {currency}.")
 
     lowered = sample_text.lower()
     place_hits = {
@@ -262,15 +274,25 @@ def guess_region(raw: pd.DataFrame, column_names: list[str]) -> tuple[str, str |
     return region or "Global", currency, reasons
 
 
+# Numbers that are labels or positions, not amounts: never the "main number to track".
+NOT_A_MEASURE = re.compile(
+    r"(^|_)(lat|latitude|lon|lng|longitude|county|st|state|code|zip|rank|class|level)($|_)"
+)
+
+
 def guess_primary_metric(profile: dict) -> str | None:
     metrics = [c for c in profile["column_details"] if c["role"] == "metric"]
+    # Only codes and coordinates (a list of store locations, say): there is nothing to add up.
+    metrics = [c for c in metrics if not NOT_A_MEASURE.search(_normalise(c["name"]))]
     if not metrics:
         return None
 
-    def rank(col: dict) -> tuple[int, float]:
+    def rank(col: dict) -> tuple[int, int, float]:
         name = _normalise(col["name"])
         is_money = any(word in name for word in MONEY_WORDS) and "unit_price" not in name
-        return (1 if is_money else 0, abs(col["stats"].get("sum") or 0))
+        # "salary_in_usd" beats "salary" written in a dozen currencies.
+        has_unit = bool(re.search(r"_(inr|usd|gbp|eur|aed|sgd)$", name))
+        return (1 if is_money else 0, 1 if has_unit else 0, abs(col["stats"].get("sum") or 0))
 
     return max(metrics, key=rank)["name"]
 
@@ -346,6 +368,7 @@ def get_context(session_id: str) -> DataContext:
 
     context = build_guess(session_id)
     storage.write_json(session_id, storage.CONTEXT_FILE, context.model_dump())
+    storage.clear_analysis(session_id)
     return context
 
 
@@ -375,4 +398,5 @@ def update_context(session_id: str, update: ContextUpdate) -> DataContext:
         data["keywords"] = DOMAINS[changes["domain"]][1][:5]
     updated = DataContext(**data)
     storage.write_json(session_id, storage.CONTEXT_FILE, updated.model_dump())
+    storage.clear_analysis(session_id)
     return updated

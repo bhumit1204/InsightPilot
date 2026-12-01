@@ -788,6 +788,89 @@
         }
       }
     },
+    "/api/sessions/{session_id}/analysis": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Read Analysis",
+        "description": "Up to four charts and five plain-sentence insights about the main number.",
+        "operationId": "read_analysis_api_sessions__session_id__analysis_get",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/samples": {
       "get": {
         "tags": [
@@ -880,6 +963,35 @@
   },
   "components": {
     "schemas": {
+      "Analysis": {
+        "properties": {
+          "charts": {
+            "items": {
+              "$ref": "#/components/schemas/ChartSpec"
+            },
+            "type": "array",
+            "title": "Charts"
+          },
+          "insights": {
+            "items": {
+              "$ref": "#/components/schemas/InsightCard"
+            },
+            "type": "array",
+            "title": "Insights"
+          },
+          "generated_at": {
+            "type": "string",
+            "title": "Generated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "charts",
+          "insights",
+          "generated_at"
+        ],
+        "title": "Analysis"
+      },
       "Body_create_session_api_sessions_post": {
         "properties": {
           "file": {
@@ -893,6 +1005,118 @@
           "file"
         ],
         "title": "Body_create_session_api_sessions_post"
+      },
+      "ChartSeries": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Values"
+          },
+          "other": {
+            "type": "boolean",
+            "title": "Other",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "values"
+        ],
+        "title": "ChartSeries"
+      },
+      "ChartSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "line",
+              "bar"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "horizontal": {
+            "type": "boolean",
+            "title": "Horizontal",
+            "default": false
+          },
+          "value_label": {
+            "type": "string",
+            "title": "Value Label"
+          },
+          "value_format": {
+            "$ref": "#/components/schemas/ValueFormat"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/ChartSeries"
+            },
+            "type": "array",
+            "title": "Series"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "value_label",
+          "value_format",
+          "categories",
+          "series"
+        ],
+        "title": "ChartSpec"
       },
       "CleanLog": {
         "properties": {
@@ -1598,6 +1822,56 @@
         ],
         "title": "HealthStatus"
       },
+      "InsightCard": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "headline": {
+            "type": "string",
+            "title": "Headline"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "neutral"
+            ],
+            "title": "Direction",
+            "default": "neutral"
+          },
+          "chart_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chart Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "headline"
+        ],
+        "title": "InsightCard"
+      },
       "Profile": {
         "properties": {
           "rows": {
@@ -2070,6 +2344,34 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "ValueFormat": {
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "indian": {
+            "type": "boolean",
+            "title": "Indian",
+            "default": true
+          },
+          "average": {
+            "type": "boolean",
+            "title": "Average",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ValueFormat",
+        "description": "How the frontend should write a value: ₹12.3 crore, 4.5 lakh or 3.4 million."
       }
     }
   }

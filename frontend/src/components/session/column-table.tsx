@@ -17,6 +17,7 @@ function summary(column: ColumnProfile): string {
     return `${formatValue(stats.min)} to ${formatValue(stats.max)}${median}`;
   }
   if (column.type === "datetime" && typeof stats.min === "string" && typeof stats.max === "string") {
+    if (column.details.from_year) return `${stats.min.slice(0, 4)} to ${stats.max.slice(0, 4)}`;
     return `${formatDate(stats.min)} to ${formatDate(stats.max)}`;
   }
   if (stats.top_values?.length) {
