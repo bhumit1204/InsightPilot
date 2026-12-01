@@ -126,7 +126,8 @@ function lineOption(spec: ChartSpec, colors: ChartColors, wide: boolean): EChart
       emphasis: { focus: "series" },
       connectNulls: false,
       endLabel:
-        many && wide
+        // ECharts misplaces the name of a line that starts with gaps: the legend names it instead.
+        many && wide && s.values.every((v) => v !== null)
           ? {
               show: true,
               formatter: "{a}",
@@ -136,7 +137,6 @@ function lineOption(spec: ChartSpec, colors: ChartColors, wide: boolean): EChart
               overflow: "truncate",
             }
           : undefined,
-      labelLayout: { moveOverlap: "shiftY" },
     })),
   };
 }
@@ -230,6 +230,7 @@ export function Chart({ spec }: { spec: ChartSpec }) {
   const [width, setWidth] = useState(0);
   const [showTable, setShowTable] = useState(false);
   const wide = width >= NARROW;
+  const sized = width > 0;
 
   const option = useMemo(() => {
     if (!colors) return null;
@@ -241,11 +242,15 @@ export function Chart({ spec }: { spec: ChartSpec }) {
     };
   }, [spec, colors, wide]);
 
+  const instance = useRef<echarts.ECharts | null>(null);
+
+  // One chart per mount; resizing only resizes it.
   useEffect(() => {
     const element = holder.current;
-    if (!element || !option || showTable) return;
+    if (!element || showTable) return;
+    setWidth(element.clientWidth);
     const chart = echarts.init(element, null, { renderer: "svg" });
-    chart.setOption(option);
+    instance.current = chart;
     const observer = new ResizeObserver(([entry]) => {
       setWidth(entry.contentRect.width);
       chart.resize();
@@ -254,8 +259,14 @@ export function Chart({ spec }: { spec: ChartSpec }) {
     return () => {
       observer.disconnect();
       chart.dispose();
+      instance.current = null;
     };
-  }, [option, showTable]);
+  }, [showTable]);
+
+  // New data, theme or width: replace the option on the same chart, once its size is known.
+  useEffect(() => {
+    if (instance.current && option && sized) instance.current.setOption(option, true);
+  }, [option, sized]);
 
   return (
     <figure

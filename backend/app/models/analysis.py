@@ -9,6 +9,7 @@ class ValueFormat(BaseModel):
     currency: str | None = None  # "INR", "USD"... for money; None for plain numbers
     indian: bool = True  # lakh and crore instead of million and billion
     average: bool = False  # values are averages, not totals
+    percent: bool = False  # values are fractions (0.12) to show as percentages (12%)
 
 
 class ChartSeries(BaseModel):
@@ -38,7 +39,66 @@ class InsightCard(BaseModel):
     chart_id: str | None = None
 
 
+# --- the view: what the user chose to look at ---------------------------------------------
+
+
+class Filter(BaseModel):
+    column: str
+    value: str
+
+
+class ViewState(BaseModel):
+    """Everything the user can change. Empty fields mean "let the app decide"."""
+
+    measure: str  # a column, "__rows__", or "ratio:<numerator>/<denominator>"
+    how: str  # sum, mean, median, latest, ratio, count, nunique, max, min
+    grain: str | None = None  # daily ... yearly; None when there is no time column
+    start: str | None = None  # ISO date, inclusive
+    end: str | None = None
+    group: str | None = None  # the column to break the measure down by
+    filters: list[Filter] = []
+
+
+class MethodOption(BaseModel):
+    how: str
+    label: str  # "Total", "Average", "Latest value"
+    recommended: bool = False
+    reason: str | None = None  # why the app recommends it, in a sentence
+
+
+class MeasureOption(BaseModel):
+    id: str
+    label: str
+    methods: list[MethodOption]
+
+
+class GrainOption(BaseModel):
+    grain: str
+    label: str  # "Month"
+    available: bool
+    reason: str | None = None  # why it cannot be picked
+
+
+class GroupOption(BaseModel):
+    column: str
+    label: str  # "Region"
+    values: list[str]  # most common first, for filters
+
+
+class Controls(BaseModel):
+    measures: list[MeasureOption]
+    grains: list[GrainOption]
+    groups: list[GroupOption]
+    date_min: str | None = None
+    date_max: str | None = None
+    recommended: ViewState  # what the app would show with no choices made
+
+
 class Analysis(BaseModel):
     charts: list[ChartSpec]
     insights: list[InsightCard]
+    view: ViewState  # what this analysis shows, with the app's choices filled in
+    controls: Controls
+    notes: list[str] = []  # choices that could not be used, in words
+    rows: int  # rows left after filters and the date range
     generated_at: str

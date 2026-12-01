@@ -7,6 +7,8 @@ import { useAnalysis } from "@/lib/api/hooks";
 
 import { Chart } from "./chart";
 import { InsightList } from "./insight-list";
+import { useView } from "./use-view";
+import { ViewControls } from "./view-controls";
 
 /**
  * Line charts take the full width; bar charts sit side by side in pairs, so the grid
@@ -20,8 +22,15 @@ function arrange(charts: ChartSpec[]): ChartSpec[] {
 }
 
 /** What the data says (insights first), then the charts that show it. */
-export function AnalysisSection({ sessionId }: { sessionId: string }) {
-  const analysis = useAnalysis(sessionId);
+export function AnalysisSection({
+  sessionId,
+  totalRows,
+}: {
+  sessionId: string;
+  totalRows: number;
+}) {
+  const { view, update, reset, changed } = useView();
+  const analysis = useAnalysis(sessionId, view);
 
   if (analysis.error) {
     return (
@@ -29,9 +38,16 @@ export function AnalysisSection({ sessionId }: { sessionId: string }) {
         <p role="alert" className="text-ink-muted">
           The charts could not be made: {analysis.error.message}
         </p>
-        <Button variant="secondary" size="sm" onClick={() => void analysis.refetch()}>
-          Try again
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="secondary" size="sm" onClick={() => void analysis.refetch()}>
+            Try again
+          </Button>
+          {changed && (
+            <Button variant="ghost" size="sm" onClick={reset}>
+              Back to recommended
+            </Button>
+          )}
+        </div>
       </section>
     );
   }
@@ -51,7 +67,22 @@ export function AnalysisSection({ sessionId }: { sessionId: string }) {
   }
 
   const { charts, insights } = analysis.data;
+  const busy = analysis.isPlaceholderData;
+  const controls = (
+    <ViewControls
+      analysis={analysis.data}
+      view={view}
+      onChange={update}
+      onReset={reset}
+      changed={changed}
+      totalRows={totalRows}
+      busy={busy}
+    />
+  );
   if (!charts.length && !insights.length) {
+    if (analysis.data.rows === 0) {
+      return <section aria-label="Charts and insights">{controls}</section>;
+    }
     return (
       <section
         aria-label="Charts and insights"
@@ -67,24 +98,31 @@ export function AnalysisSection({ sessionId }: { sessionId: string }) {
 
   return (
     <section aria-label="Charts and insights" className="flex flex-col gap-8">
-      {insights.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <h2 className="text-xl font-bold">What stands out</h2>
-          <InsightList insights={insights} />
-        </div>
-      )}
-      {charts.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <h2 className="text-xl font-bold">Charts</h2>
-          <div className="grid items-start gap-4 lg:grid-cols-2">
-            {arrange(charts).map((spec) => (
-              <div key={spec.id} className={spec.kind === "line" ? "lg:col-span-2" : undefined}>
-                <Chart spec={spec} />
-              </div>
-            ))}
+      {controls}
+      <div
+        className={
+          "flex flex-col gap-8 transition-opacity" + (busy ? " pointer-events-none opacity-50" : "")
+        }
+      >
+        {insights.length > 0 && (
+          <div className="flex flex-col gap-3">
+            <h2 className="text-xl font-bold">What stands out</h2>
+            <InsightList insights={insights} />
           </div>
-        </div>
-      )}
+        )}
+        {charts.length > 0 && (
+          <div className="flex flex-col gap-3">
+            <h2 className="text-xl font-bold">Charts</h2>
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              {arrange(charts).map((spec) => (
+                <div key={spec.id} className={spec.kind === "line" ? "lg:col-span-2" : undefined}>
+                  <Chart spec={spec} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

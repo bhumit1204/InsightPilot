@@ -96,7 +96,7 @@ export function SessionOverview({ sessionId }: { sessionId: string }) {
 
       <TidyNotes sessionId={sessionId} profile={profile.data} />
 
-      <AnalysisSection sessionId={sessionId} />
+      <AnalysisSection sessionId={sessionId} totalRows={profile.data.rows} />
 
       <details className="group border-t border-rule pt-4">
         <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold">

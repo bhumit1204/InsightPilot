@@ -49,7 +49,7 @@ InsightPilot is built in two versions.
 | Web app: drag-and-drop upload, sample datasets, light and dark themes | v1 | Done |
 | Automatic tidy-up with undo, and a one-sentence summary of the data | v1 | Done |
 | Auto-generated charts and rule-based insights | v1 | Done |
-| Sentence-style question builder and suggested questions | v1 | Planned |
+| Sentence-style question builder and suggested questions | v1 | In progress: view controls done |
 | "Why did this change?" driver breakdown | v1 | Planned |
 | Anomaly detection with holiday and data-gap checks | v1 | Planned |
 | News around each anomaly | v1 | Planned |
@@ -185,7 +185,7 @@ npm run build
 | POST | `/api/sessions/{session_id}/clean/reset` | Undo all fixes and rebuild from the original upload |
 | GET | `/api/sessions/{session_id}/context` | Guessed domain, region, main metric and time grain, with the options for each field |
 | PUT | `/api/sessions/{session_id}/context` | Confirm the context, optionally changing any field |
-| GET | `/api/sessions/{session_id}/analysis` | Up to 4 charts and 5 plain-language insights, worked out from the data (cached; rebuilt after a fix or a context change) |
+| GET | `/api/sessions/{session_id}/analysis` | Up to 4 charts and 5 plain-language insights for one view. Optional: `measure`, `how`, `grain`, `start`, `end`, `group`, `filter=column=value` (repeatable). The response lists every sensible choice in `controls` (cached per view; rebuilt after a fix or a context change) |
 
 Example response from `POST /api/sessions`:
 
@@ -273,6 +273,28 @@ No AI is involved: every chart and sentence comes from rules over exact numbers.
 - **Insights (up to 5):** change on the previous year, the latest change, unusually low or high periods (compared with the months around them), the leading group, how concentrated the total is, and the groups that grew or fell the most.
 - **Plain numbers:** ₹4.4 crore and ₹10.5 lakh for Indian data, $1.2 million elsewhere.
 
+### Your choices
+
+Above the charts, one sentence shows what they are about, and every part of it can be changed:
+
+> Show the **total** of **Revenue (INR)** per **month** and split by **category**, from **1 Jan 2019** to **31 Dec 2025**, only including **Region: South**.
+
+- **How values are combined** is chosen for each measure, with the reason shown:
+
+  | Method | Recommended for |
+  | --- | --- |
+  | Total | Amounts that add up: revenue, units, expenses |
+  | Average | Prices, ratings, temperatures, ages |
+  | Typical (middle) value | Values where a few huge ones pull the average up, like salaries |
+  | Latest value | Levels at a moment, like a balance, stock or population: added across groups, never across time |
+  | Worked out from totals | Rates whose two parts are in the data: revenue ÷ units, clicks ÷ impressions |
+  | Count, number of different values | Records, or different customers |
+
+  Methods that would mislead, like adding up prices, are never offered.
+- **Time scale:** day to year. Scales finer than the data, or with too many points, are greyed out with the reason.
+- **Dates, grouping and filters:** quick ranges (last 12 months, last full year), any category to split by, and "only include" filters.
+- **In the web address:** a view survives a refresh, can be shared as a link, and Back undoes a change. "Back to recommended" clears every choice.
+
 ### Session storage
 
 Each upload gets its own folder:
@@ -285,7 +307,7 @@ Each upload gets its own folder:
 | `profile.json` | Types, roles, statistics and warnings |
 | `context.json` | Domain, region, main metric and time grain |
 | `type_overrides.json`, `cleaning_log.json` | Type choices and fixes, made automatically or by the user |
-| `analysis.json` | Charts and insights, cleared whenever the data or context changes |
+| `analysis.json` | Charts and insights for the last 20 views, cleared whenever the data or context changes |
 
 All errors use one format:
 
@@ -303,7 +325,7 @@ All errors use one format:
 | 3 | Profiling, cleaning and rule-based context | v1 | Done |
 | 4 | Frontend foundations | v1 | Done |
 | 5 | Charts and template insights | v1 | Done |
-| 6 | Intent engine and question builder | v1 | Next |
+| 6 | Intent engine and question builder | v1 | In progress: view controls done |
 | 7 | "Why did this change?" analysis | v1 | |
 | 8 | Anomaly detection and internal checks | v1 | |
 | 9 | Keyword news around anomalies | v1 | |
