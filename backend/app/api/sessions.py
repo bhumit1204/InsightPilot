@@ -12,6 +12,8 @@ from app.models.cleaning import CleanLog, CleanRequest, CleanResult
 from app.models.common import ErrorResponse
 from app.models.context import ContextResponse, ContextUpdate
 from app.models.dashboard import Dashboard, SavedDashboard, TileRender, TileRequest
+from app.models.focus import Focus, FocusState
+from app.models.interpret import Interpretation, InterpretRequest
 from app.models.news import NewsResult
 from app.models.profile import Profile
 from app.models.questions import Answer, Question, QuestionOptions
@@ -22,6 +24,8 @@ from app.services import (
     cleaning,
     context_service,
     dashboard,
+    focus,
+    interpret,
     news,
     questions,
     report,
@@ -147,6 +151,28 @@ def read_analysis(
     every choice that makes sense for this data, so the frontend never offers a bad one.
     """
     return analysis_service.get_analysis(session_id, request)
+
+
+@router.get("/{session_id}/focus", response_model=FocusState)
+def read_focus(session_id: str) -> FocusState:
+    """What the user said they need after upload (mode "unset" until they choose)."""
+    return focus.get_focus(session_id)
+
+
+@router.put("/{session_id}/focus", response_model=FocusState)
+def write_focus(session_id: str, body: Focus) -> FocusState:
+    """Keep the user's choices; with mode "custom" they become the default view everywhere."""
+    return focus.save_focus(session_id, body)
+
+
+@router.post("/{session_id}/interpret", response_model=Interpretation)
+def interpret_request(session_id: str, body: InterpretRequest) -> Interpretation:
+    """Understand a request in plain words with AI and answer it with the app's own code.
+
+    Only the sentence, the column names and the date range go to the AI, never the data.
+    """
+    storage.get_existing_session(session_id)
+    return interpret.interpret(session_id, body.text)
 
 
 @router.get("/{session_id}/questions", response_model=QuestionOptions)

@@ -22,10 +22,14 @@ class Settings(BaseSettings):
     # Demo datasets shown on the upload page (the repo's samples/ folder by default).
     samples_dir: Path = Path(__file__).resolve().parents[3] / "samples"
 
-    # AI features (v2). Not used yet; empty means the app runs without AI, as it does today.
-    # SecretStr keeps the key out of logs and error messages.
+    # AI (v2): turns a sentence into a request the app checks and computes itself. Only the
+    # question, column names and the date range are sent, never rows. Empty: no AI, the picks
+    # still work. SecretStr keeps the key out of logs and error messages.
     openrouter_api_key: SecretStr | None = None
     llm_model: str = ""
+    llm_timeout_seconds: float = 30.0
+    # Any OpenAI-compatible chat endpoint works; OpenRouter by default.
+    llm_url: str = "https://openrouter.ai/api/v1/chat/completions"
 
     # News around unusual dates (Phase 9). Without a key only GDELT is used, which covers
     # roughly the last three months. Get a free key at https://open-platform.theguardian.com

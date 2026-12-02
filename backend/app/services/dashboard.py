@@ -14,6 +14,7 @@ from app.services import storage
 from app.services.analysis_inputs import Grouping, Inputs, build_inputs, group_totals
 from app.services.analysis_service import ViewRequest, get_analysis, load_view
 from app.services.charts import breakdown_chart, group_trend_chart, trend_chart
+from app.services.focus import phrase
 from app.services.measures import ROWS
 from app.services.wording import format_percent, humanize_column, period_label
 
@@ -67,7 +68,10 @@ def check(session_id: str, dashboard: Dashboard) -> SavedDashboard:
                 "this file has no such column."
             )
             continue
-        kept.append(tile)
+        own = [f for f in tile.filters if f.partition("=")[0] in groups]
+        if len(own) < len(tile.filters):
+            notes.append(f"Left out a filter of “{tile.title or tile.id}”: no such column.")
+        kept.append(tile.model_copy(update={"filters": own}))
     filters = []
     for f in dashboard.filters:
         column = f.partition("=")[0]
@@ -138,8 +142,15 @@ def _grouping(inputs: Inputs, column: str) -> Grouping:
 def render_tile(
     session_id: str, tile: Tile, start: str | None, end: str | None, filters: list[str]
 ) -> TileRender:
+    # The tile's own dates and filters win over the dashboard's for the same column.
+    own = {f.partition("=")[0] for f in tile.filters}
+    filters = [f for f in filters if f.partition("=")[0] not in own] + list(tile.filters)
     request = ViewRequest(
-        measure=tile.measure, how=tile.how, start=start, end=end, filters=list(filters)
+        measure=tile.measure,
+        how=tile.how,
+        start=tile.start or start,
+        end=tile.end or end,
+        filters=filters,
     )
     v = load_view(session_id, request)
     m = v.measure
@@ -150,6 +161,10 @@ def render_tile(
         return TileRender(title=tile.title or m.what, message="No rows match these filters.")
     inputs = build_inputs(v.df, v.profile, v.context, m, tile.grain)
 
+    if tile.show == "number" and tile.over == "all":
+        total = m.total(v.df)
+        number = NumberTile(label=phrase(v), value=m.fmt(total) if pd.notna(total) else "No data")
+        return TileRender(title=tile.title or number.label, number=number)
     if tile.show == "number":
         # A headline number reads best as a whole year against the year before, when the
         # data has two complete years; otherwise the time scale the charts use.

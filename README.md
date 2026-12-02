@@ -4,7 +4,7 @@
 
 InsightPilot is a data analyst assistant for small businesses and non-technical teams. Upload any CSV (sales, HR, expenses) and it profiles the data, builds charts, writes plain-language insights, answers your questions, and explains unusual jumps and dips using the data itself and news from that time.
 
-> **Status:** v1.4.0. Upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and lets you write a report from it in a simple editor and download it as a PDF. No AI is involved yet; v2 adds it. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
+> **Status:** v2.0.1. Upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and lets you write a report from it in a simple editor and download it as a PDF. Right after upload you choose: let the app pick what stands out, or say what you need, by picking or in your own words. Since v2.0, AI reads requests in plain words; it never sees your rows and never calculates anything. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ---
 
@@ -59,16 +59,17 @@ InsightPilot is built in two versions.
 | Tap a chart point or bar for Why, News, Compare and Show only | v1.2 | Done |
 | Dashboard builder | v1.3 | Done |
 | Report builder: a simple editor that downloads as PDF | v1.4 | Done |
-| Plain-English questions | v2 | Planned |
+| Choose what to see after upload (recommended, picks, or your own words) | v2.0 | Done |
+| Plain-English requests: custom cards and questions | v2.0 | Done |
 | AI-written explanations with sources | v2 | Planned |
 | Market radar: forecast plus news signals | v2 | Planned |
 
 ## Tech stack
 
 - **Backend:** Python, FastAPI, Pydantic, Pandas, PyArrow (Parquet storage)
-- **Analysis (planned):** statsmodels, ruptures, holidays
+- **Analysis:** holidays (unusual days); AI via OpenRouter function calling (httpx)
 - **Frontend:** Next.js, TypeScript, Tailwind CSS, TanStack Query, types generated from the API schema (openapi-typescript)
-- **Charts (planned):** ECharts
+- **Charts:** ECharts; **editor:** TipTap; **dashboard:** react-grid-layout
 - **Tooling:** pytest, ruff, GitHub Actions
 
 ## Project structure
@@ -216,6 +217,8 @@ To run the API image locally: `docker build -t insightpilot-api .` then `docker 
 | POST | `/api/sessions/{session_id}/ask` | Answer one question (`top`, `growth`, `compare`, `peak` or `why`) with a sentence, the reasons, a chart and follow-up questions |
 | GET | `/api/sessions/{session_id}/news?start=&end=&focus=` | Headlines from around an unusual stretch (cached per session) |
 | GET, PUT, DELETE | `/api/sessions/{session_id}/dashboard` | The dashboard (a starter one until saved); PUT saves it or loads a layout file, DELETE starts over |
+| GET, PUT | `/api/sessions/{session_id}/focus` | What the user chose after upload (`unset`, `recommended` or `custom` with a measure, method, dates, group and filters); `custom` becomes the default view |
+| POST | `/api/sessions/{session_id}/interpret` | A request in plain words (`{"text": …}`), understood by AI and answered by the app: a custom card with its result, a question with its answer, a question back, or "cannot do that yet". 503 `AI_UNAVAILABLE` without a key |
 | POST | `/api/sessions/{session_id}/tiles` | Work out one tile (a number, line, lines per group, bars or table) with the dashboard's filters |
 | GET, PUT, DELETE | `/api/sessions/{session_id}/report-document` | The report being written (a starter one until saved): a cover and the editor's document. DELETE starts over |
 | POST | `/api/sessions/{session_id}/report-document/pdf` | The report sent in the body, as a PDF |
@@ -406,6 +409,26 @@ The Report tab is a simple word processor on a page, built with [TipTap](https:/
 - **Saves by itself** while you type. **Start over** brings back the starter report.
 - **Download PDF** prints what is on the page: the cover on its own page, then the text and charts in A4.
 
+### Your focus and requests in your own words (v2.0)
+
+Right after the file is read, the Overview asks what you would like to see:
+
+- **Show me what stands out** (recommended): the app picks, as in v1.
+- **I know what I need:** pick what matters (a measure), how to add it up, the period, what to compare by, and "only include" filters. Overview, Explore, the starter dashboard and the starter report then follow those choices. A bar above the Overview shows them, with **Change** and **Let the app pick instead**.
+- **Or just describe it:** "average salary in Sales over the last 12 months, by city" fills in the picks for you to check.
+
+**Ask in your own words** (Ask page) and **Describe the tile** (dashboard tile editor) turn a sentence into a custom card (one number, a line, lines per group, bars or a table, with its own filters and dates) or one of the app's questions (top, growth, compare, peak, why, and why one day was high or low). Answers about a day or a change offer news from around then. Cards can be added to the dashboard or the report, or changed with the tile editor.
+
+How it works, and what the AI sees:
+
+1. The AI gets the sentence, today's date, the data's date range, and the **names** of the measures and group columns. It never gets rows, values or results.
+2. It answers by calling one function (`make_request`) with a form: measure, method, chart type, group, dates, filters, or a question. Its reply is data the server checks, not text that is shown.
+3. The server checks every field: unknown columns are dropped with a note, methods must suit the measure, dates must be real. Values like "IT", "it dept", "engg" or "HR" are matched against the real data **on the server** (exact, initials, short forms, close spellings), so the AI never needs to see them. If a value is not found, or matches several, the app asks.
+4. The result is computed with the same code as the rest of the app, and shown with "Understood as: …", so a misreading is easy to spot and fix.
+5. Requests the app cannot do (a forecast, a calculation between two columns) get a short "cannot do that yet".
+
+Settings (`backend/.env`): `OPENROUTER_API_KEY`, `LLM_MODEL` (any OpenRouter model with tool calling, e.g. `nvidia/nemotron-3.5-lightning:free`), optional `LLM_URL` (any OpenAI-compatible chat endpoint) and `LLM_TIMEOUT_SECONDS`. Without a key everything else works and the boxes say AI is not set up. Free models are rate-limited, and some free endpoints may log prompts under their provider's terms: that is the sentence and column names, never your data.
+
 ### Session storage
 
 Each upload gets its own folder:
@@ -422,6 +445,7 @@ Each upload gets its own folder:
 | `news.json` | Headlines already found, so the same search is never repeated |
 | `dashboard.json` | The dashboard's tiles, layout and filters, once changed |
 | `report-document.json` | The report being written, once changed |
+| `focus.json` | What the user chose to see after upload |
 
 A folder is deleted `SESSION_TTL_HOURS` (24) hours after the upload: on startup, every hour after that, and whenever an expired session is opened.
 
@@ -450,8 +474,8 @@ All errors use one format:
 | 10.2 | Click-on-chart actions | v1.2 | Done |
 | 10.3 | Dashboard builder | v1.3 | Done |
 | 10.4 | Report builder (simple editor, PDF) | v1.4 | Done |
-| 11 | LLM adapter and context guess | v2 | |
-| 12 | Plain-English intent parser | v2 | |
+| 11 | LLM adapter (OpenRouter, function calling) | v2.0 | Done |
+| 12 | Your focus after upload, and plain-English requests | v2.0 | Done |
 | 13 | LLM insights and news explanations | v2 | |
 | 14 | Market radar | v2 | |
 | 15 | Evaluation and v2 launch | v2 | |

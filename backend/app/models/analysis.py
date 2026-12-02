@@ -55,12 +55,15 @@ class ChartSpec(BaseModel):
 class Question(BaseModel):
     """A question in parts, so it can be built from dropdowns and answered by rules."""
 
-    kind: Literal["top", "growth", "compare", "peak", "why"]
+    # day: why one day (or a few days) was high or low against the days before it.
+    kind: Literal["top", "growth", "compare", "peak", "why", "day"]
     measure: str | None = None  # empty: the main measure
     how: str | None = None  # empty: the recommended method
     group: str | None = None  # for top and growth
     order: Literal["most", "least"] = "most"
-    period: str | None = None  # for top: only this period ("2025", "2025Q3")
+    period: str | None = None  # top: only this period ("2025", "2025Q3"); day: "2019-01-13"
+    # or "2019-01-13..2019-01-15". For day, `before` is the stretch it is compared with
+    # ("2019-01-01..2019-01-12"); empty: the 14 days before.
     before: str | None = None  # for growth and compare: the earlier period
     after: str | None = None  # the later period
     grain: str | None = None  # the grain of before and after; empty: years, quarters or months

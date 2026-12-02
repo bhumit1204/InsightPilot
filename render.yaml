@@ -16,6 +16,11 @@ services:
       - key: GUARDIAN_API_KEY
         sync: false
       # The free plan has 512 MB of memory: keep uploads small.
+      # AI for requests in plain words (optional): https://openrouter.ai/keys
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: nvidia/nemotron-3.5-lightning:free
       - key: MAX_UPLOAD_MB
         value: "20"
       - key: SESSION_TTL_HOURS
