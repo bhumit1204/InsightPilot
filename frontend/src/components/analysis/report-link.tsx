@@ -1,26 +1,22 @@
 "use client";
 
-import { FileDown } from "lucide-react";
+import { FileText } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { buttonVariants } from "@/components/ui/button";
-import { API_URL } from "@/lib/api/client";
 
-import { useView } from "./use-view";
-
-/** Download a PDF of what is on screen: the same choices go to the report. */
+/** To the Report tab, where the report is written and downloaded. Hidden once there. */
 export function ReportLink({ sessionId }: { sessionId: string }) {
-  const { view } = useView();
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(view)) {
-    if (Array.isArray(value)) value.forEach((v) => params.append(key, v));
-    else if (value) params.set(key, value);
-  }
-  const query = params.toString();
-  const href = `${API_URL}/api/sessions/${sessionId}/report.pdf${query ? `?${query}` : ""}`;
+  const href = `/sessions/${sessionId}/report`;
+  if (usePathname() === href) return null;
   return (
-    <a href={href} download className={buttonVariants({ variant: "secondary", size: "sm" })}>
-      <FileDown aria-hidden className="size-4" />
-      Download PDF report
-    </a>
+    <Link
+      href={href}
+      className={buttonVariants({ variant: "secondary", size: "sm" })}
+    >
+      <FileText aria-hidden className="size-4" />
+      Make a report
+    </Link>
   );
 }

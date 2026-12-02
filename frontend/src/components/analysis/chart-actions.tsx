@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  FileText,
   Filter,
   GitCompareArrows,
   HelpCircle,
@@ -13,9 +14,18 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { newTileId, placeBelow, tileFromChart } from "@/components/dashboard/tile-options";
+import {
+  newTileId,
+  placeBelow,
+  tileFromChart,
+} from "@/components/dashboard/tile-options";
 import type { Analysis, ChartSpec, Question, Tile } from "@/lib/api/client";
-import { useDashboard, useSaveDashboard } from "@/lib/api/hooks";
+import { chartBlock } from "@/components/report/blocks";
+import {
+  useAddToReport,
+  useDashboard,
+  useSaveDashboard,
+} from "@/lib/api/hooks";
 
 import { useAsking } from "./asking";
 import { Chart, type ChartPick } from "./chart";
@@ -25,11 +35,16 @@ import { formatChartValue } from "./value-format";
 type Action = { key: string; label: string; icon: LucideIcon; run: () => void };
 
 /** The same time a year earlier, for keys that have one: "2020-05" → "2019-05". */
-function yearBefore(key: string, grain: string | null | undefined): string | null {
+function yearBefore(
+  key: string,
+  grain: string | null | undefined,
+): string | null {
   const year = Number(key.slice(0, 4));
   if (!year) return null;
-  if (grain === "monthly" && /^\d{4}-\d{2}$/.test(key)) return `${year - 1}${key.slice(4)}`;
-  if (grain === "quarterly" && /^\d{4}Q\d$/.test(key)) return `${year - 1}${key.slice(4)}`;
+  if (grain === "monthly" && /^\d{4}-\d{2}$/.test(key))
+    return `${year - 1}${key.slice(4)}`;
+  if (grain === "quarterly" && /^\d{4}Q\d$/.test(key))
+    return `${year - 1}${key.slice(4)}`;
   return null;
 }
 
@@ -52,7 +67,23 @@ export function InteractiveChart({
   const { ask, showNews } = useAsking();
   const dashboard = useDashboard(sessionId);
   const saveDashboard = useSaveDashboard(sessionId);
-  const [added, setAdded] = useState(false);
+  const addToReportMutation = useAddToReport(sessionId);
+  const [added, setAdded] = useState<"dashboard" | "report" | null>(null);
+  const announce = (where: "dashboard" | "report") => {
+    setAdded(where);
+    window.setTimeout(() => setAdded(null), 5000);
+  };
+  /** Put this chart at the end of the report. */
+  const addToReport = () =>
+    addToReportMutation.mutate([chartBlock(spec)], {
+      onSuccess: () => announce("report"),
+    });
+  const reportAction: Action = {
+    key: "report",
+    label: "Add this chart to the report",
+    icon: FileText,
+    run: addToReport,
+  };
 
   /** Put this chart on the dashboard, below what is there, and say so. */
   const addToDashboard = () => {
@@ -60,14 +91,15 @@ export function InteractiveChart({
     const made = tileFromChart(spec, view.measure, view.how);
     if (!board || !made) return;
     const tiles = board.tiles ?? [];
-    const tile = { ...made, id: newTileId(tiles), ...placeBelow(tiles, made.show) } as Tile;
+    const tile = {
+      ...made,
+      id: newTileId(tiles),
+      ...placeBelow(tiles, made.show),
+    } as Tile;
     saveDashboard.mutate(
       { ...board, tiles: [...tiles, tile] },
       {
-        onSuccess: () => {
-          setAdded(true);
-          window.setTimeout(() => setAdded(false), 5000);
-        },
+        onSuccess: () => announce("dashboard"),
       },
     );
   };
@@ -81,7 +113,10 @@ export function InteractiveChart({
 
   /** Narrow everything to one group: on Explore straight away, elsewhere by going there. */
   const only = (column: string, value: string) => {
-    const filter = [...filters.filter((f) => !f.startsWith(`${column}=`)), `${column}=${value}`];
+    const filter = [
+      ...filters.filter((f) => !f.startsWith(`${column}=`)),
+      `${column}=${value}`,
+    ];
     if (pathname.endsWith("/explore")) update({ filter });
     else {
       const query = new URLSearchParams();
@@ -90,13 +125,19 @@ export function InteractiveChart({
     }
   };
   const groupLabel = (column: string) =>
-    controls.groups.find((g) => g.column === column)?.label.toLowerCase() ?? column;
+    controls.groups.find((g) => g.column === column)?.label.toLowerCase() ??
+    column;
 
-  function actionsFor(p: ChartPick): { title: string; note: string | null; actions: Action[] } {
+  function actionsFor(p: ChartPick): {
+    title: string;
+    note: string | null;
+    actions: Action[];
+  } {
     const axis = spec.axis!;
     const i = p.index;
     const label = spec.categories[i];
-    const series = p.seriesIndex !== null ? spec.series[p.seriesIndex] : spec.series[0];
+    const series =
+      p.seriesIndex !== null ? spec.series[p.seriesIndex] : spec.series[0];
     const value = formatChartValue(series?.values[i], spec.value_format);
     const actions: Action[] = [];
 
@@ -105,8 +146,12 @@ export function InteractiveChart({
       const grain = axis.grain ?? null;
       // A line that is one group (a category over time) narrows the questions to it.
       const group =
-        spec.series_column && p.seriesIndex !== null && !series.other ? series.name : null;
-      const scope = group ? [...filters, `${spec.series_column}=${group}`] : filters;
+        spec.series_column && p.seriesIndex !== null && !series.other
+          ? series.name
+          : null;
+      const scope = group
+        ? [...filters, `${spec.series_column}=${group}`]
+        : filters;
       const forGroup = group ? ` for ${group}` : "";
       const mark = spec.marks.find((m) => m.category === label);
       const news: Action | null = analysis.news_enabled
@@ -114,7 +159,13 @@ export function InteractiveChart({
             key: "news",
             label: `News from around ${label}`,
             icon: Newspaper,
-            run: () => showNews({ start: axis.starts[i], end: axis.ends[i], label, focus: group }),
+            run: () =>
+              showNews({
+                start: axis.starts[i],
+                end: axis.ends[i],
+                label,
+                focus: group,
+              }),
           }
         : null;
       if (mark && news) actions.push(news); // an unusual point: the news is the first question
@@ -169,6 +220,7 @@ export function InteractiveChart({
           run: addToDashboard,
         });
       }
+      actions.push(reportAction);
       return {
         title: `${label}${forGroup}`,
         note: mark ? `${mark.label}. ${value}` : value,
@@ -197,18 +249,27 @@ export function InteractiveChart({
         key: "compare",
         label: `How did ${name} do against the year before?`,
         icon: GitCompareArrows,
-        run: () => ask({ kind: "compare", ...base, filters: scope } as Question),
+        run: () =>
+          ask({ kind: "compare", ...base, filters: scope } as Question),
       });
     }
     const other = controls.groups.find(
-      (g) => g.column !== column && !filters.some((f) => f.startsWith(`${g.column}=`)),
+      (g) =>
+        g.column !== column &&
+        !filters.some((f) => f.startsWith(`${g.column}=`)),
     );
     if (other) {
       actions.push({
         key: "top",
         label: `Which ${groupLabel(other.column)} leads within ${name}?`,
         icon: Trophy,
-        run: () => ask({ kind: "top", ...base, group: other.column, filters: scope } as Question),
+        run: () =>
+          ask({
+            kind: "top",
+            ...base,
+            group: other.column,
+            filters: scope,
+          } as Question),
       });
     }
     if (dashboard.data) {
@@ -219,6 +280,7 @@ export function InteractiveChart({
         run: addToDashboard,
       });
     }
+    actions.push(reportAction);
     return { title: name, note: value, actions };
   }
 
@@ -242,9 +304,9 @@ export function InteractiveChart({
           role="status"
           className="fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full bg-ink px-4 py-2 text-sm text-paper shadow-xl sm:bottom-6"
         >
-          Added to your dashboard.
+          Added to your {added}.
           <Link
-            href={`/sessions/${sessionId}/dashboard`}
+            href={`/sessions/${sessionId}/${added}`}
             className="font-semibold underline underline-offset-4"
           >
             Open it
@@ -310,7 +372,10 @@ function ActionMenu({
     };
   }, [onClose, focusFirst]);
 
-  const left = Math.max(8, Math.min(x - 24, window.innerWidth - MENU_WIDTH - 8));
+  const left = Math.max(
+    8,
+    Math.min(x - 24, window.innerWidth - MENU_WIDTH - 8),
+  );
   const below = y + 12 + 56 + actions.length * 44 < window.innerHeight;
   const style = below
     ? { left, top: y + 12 }
@@ -340,7 +405,10 @@ function ActionMenu({
           }}
           className="flex items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold text-ink hover:bg-terrain focus-visible:bg-terrain focus-visible:outline-none"
         >
-          <action.icon aria-hidden className="size-4 shrink-0 text-chart-blue" />
+          <action.icon
+            aria-hidden
+            className="size-4 shrink-0 text-chart-blue"
+          />
           {action.label}
         </button>
       ))}

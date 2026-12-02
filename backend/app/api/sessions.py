@@ -15,6 +15,7 @@ from app.models.dashboard import Dashboard, SavedDashboard, TileRender, TileRequ
 from app.models.news import NewsResult
 from app.models.profile import Profile
 from app.models.questions import Answer, Question, QuestionOptions
+from app.models.report_doc import ReportDocument
 from app.models.session import SessionCreated, SessionInfo
 from app.services import (
     analysis_service,
@@ -24,6 +25,7 @@ from app.services import (
     news,
     questions,
     report,
+    report_editor,
     storage,
 )
 from app.services.profile_service import get_profile
@@ -210,3 +212,38 @@ def reset_dashboard(session_id: str) -> SavedDashboard:
 def render_tile(session_id: str, body: TileRequest) -> TileRender:
     """Work out one tile: a chart or a number, with the dashboard's filters applied."""
     return dashboard.render_tile(session_id, body.tile, body.start, body.end, body.filters)
+
+
+@router.get("/{session_id}/report-document", response_model=ReportDocument)
+def read_report_document(session_id: str) -> ReportDocument:
+    """The report being edited, or a starter one written from the analysis."""
+    return report_editor.get_document(session_id)
+
+
+@router.put("/{session_id}/report-document", response_model=ReportDocument)
+def write_report_document(session_id: str, body: ReportDocument) -> ReportDocument:
+    """Save the report as it is in the editor."""
+    storage.get_existing_session(session_id)
+    return report_editor.save_document(session_id, body)
+
+
+@router.delete("/{session_id}/report-document", response_model=ReportDocument)
+def reset_report_document(session_id: str) -> ReportDocument:
+    """Throw the edits away and start again from the starter report."""
+    return report_editor.reset_document(session_id)
+
+
+@router.post(
+    "/{session_id}/report-document/pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}, "description": "The report as a PDF"}},
+)
+def report_document_pdf(session_id: str, body: ReportDocument) -> Response:
+    """The report exactly as it is in the editor (saved or not), as a PDF."""
+    storage.get_existing_session(session_id)
+    pdf, filename = report_editor.to_pdf(session_id, body)
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"},
+    )
