@@ -4,14 +4,18 @@ import {
   Filter,
   GitCompareArrows,
   HelpCircle,
+  LayoutGrid,
   Newspaper,
   Trophy,
   type LucideIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { Analysis, ChartSpec, Question } from "@/lib/api/client";
+import { newTileId, placeBelow, tileFromChart } from "@/components/dashboard/tile-options";
+import type { Analysis, ChartSpec, Question, Tile } from "@/lib/api/client";
+import { useDashboard, useSaveDashboard } from "@/lib/api/hooks";
 
 import { useAsking } from "./asking";
 import { Chart, type ChartPick } from "./chart";
@@ -46,6 +50,27 @@ export function InteractiveChart({
   const [pick, setPick] = useState<ChartPick | null>(null);
   const close = useCallback(() => setPick(null), []);
   const { ask, showNews } = useAsking();
+  const dashboard = useDashboard(sessionId);
+  const saveDashboard = useSaveDashboard(sessionId);
+  const [added, setAdded] = useState(false);
+
+  /** Put this chart on the dashboard, below what is there, and say so. */
+  const addToDashboard = () => {
+    const board = dashboard.data?.dashboard;
+    const made = tileFromChart(spec, view.measure, view.how);
+    if (!board || !made) return;
+    const tiles = board.tiles ?? [];
+    const tile = { ...made, id: newTileId(tiles), ...placeBelow(tiles, made.show) } as Tile;
+    saveDashboard.mutate(
+      { ...board, tiles: [...tiles, tile] },
+      {
+        onSuccess: () => {
+          setAdded(true);
+          window.setTimeout(() => setAdded(false), 5000);
+        },
+      },
+    );
+  };
   const { update } = useView();
   const pathname = usePathname();
   const router = useRouter();
@@ -136,6 +161,14 @@ export function InteractiveChart({
           run: () => only(spec.series_column!, group),
         });
       }
+      if (dashboard.data) {
+        actions.push({
+          key: "dashboard",
+          label: "Add this chart to the dashboard",
+          icon: LayoutGrid,
+          run: addToDashboard,
+        });
+      }
       return {
         title: `${label}${forGroup}`,
         note: mark ? `${mark.label}. ${value}` : value,
@@ -178,6 +211,14 @@ export function InteractiveChart({
         run: () => ask({ kind: "top", ...base, group: other.column, filters: scope } as Question),
       });
     }
+    if (dashboard.data) {
+      actions.push({
+        key: "dashboard",
+        label: "Add this chart to the dashboard",
+        icon: LayoutGrid,
+        run: addToDashboard,
+      });
+    }
     return { title: name, note: value, actions };
   }
 
@@ -196,6 +237,20 @@ export function InteractiveChart({
             : undefined
         }
       />
+      {added && (
+        <p
+          role="status"
+          className="fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full bg-ink px-4 py-2 text-sm text-paper shadow-xl sm:bottom-6"
+        >
+          Added to your dashboard.
+          <Link
+            href={`/sessions/${sessionId}/dashboard`}
+            className="font-semibold underline underline-offset-4"
+          >
+            Open it
+          </Link>
+        </p>
+      )}
       {pick && menu && menu.actions.length > 0 && (
         <ActionMenu
           x={pick.x}

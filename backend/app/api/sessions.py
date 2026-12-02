@@ -11,6 +11,7 @@ from app.models.analysis import Analysis
 from app.models.cleaning import CleanLog, CleanRequest, CleanResult
 from app.models.common import ErrorResponse
 from app.models.context import ContextResponse, ContextUpdate
+from app.models.dashboard import Dashboard, SavedDashboard, TileRender, TileRequest
 from app.models.news import NewsResult
 from app.models.profile import Profile
 from app.models.questions import Answer, Question, QuestionOptions
@@ -19,6 +20,7 @@ from app.services import (
     analysis_service,
     cleaning,
     context_service,
+    dashboard,
     news,
     questions,
     report,
@@ -183,3 +185,28 @@ def download_report(
         media_type="application/pdf",
         headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"},
     )
+
+
+@router.get("/{session_id}/dashboard", response_model=SavedDashboard)
+def read_dashboard(session_id: str) -> SavedDashboard:
+    """The saved dashboard, or a starter one made from the analysis."""
+    return dashboard.get_dashboard(session_id)
+
+
+@router.put("/{session_id}/dashboard", response_model=SavedDashboard)
+def write_dashboard(session_id: str, body: Dashboard) -> SavedDashboard:
+    """Save the dashboard (also used to load a layout file). Tiles about columns this file
+    does not have are left out, and `notes` says which."""
+    return dashboard.save_dashboard(session_id, body)
+
+
+@router.delete("/{session_id}/dashboard", response_model=SavedDashboard)
+def reset_dashboard(session_id: str) -> SavedDashboard:
+    """Throw the dashboard away and start again from the starter one."""
+    return dashboard.reset_dashboard(session_id)
+
+
+@router.post("/{session_id}/tiles", response_model=TileRender)
+def render_tile(session_id: str, body: TileRequest) -> TileRender:
+    """Work out one tile: a chart or a number, with the dashboard's filters applied."""
+    return dashboard.render_tile(session_id, body.tile, body.start, body.end, body.filters)

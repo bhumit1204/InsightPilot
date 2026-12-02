@@ -383,10 +383,16 @@ export type ChartPick = {
 export function Chart({
   spec,
   onPick,
+  bare = false,
+  table = false,
 }: {
   spec: ChartSpec;
   /** Makes each point and bar tappable; also turns the table's row names into buttons. */
   onPick?: (pick: ChartPick) => void;
+  /** Just the plot, filling its parent: for dashboard tiles, which have their own title. */
+  bare?: boolean;
+  /** With bare: show the numbers as a table instead. */
+  table?: boolean;
 }) {
   const colors = useChartColors();
   // The click handler is set up once per chart; these keep it reading the latest values.
@@ -398,7 +404,8 @@ export function Chart({
   });
   const holder = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  const [showTable, setShowTable] = useState(false);
+  const [tableToggled, setShowTable] = useState(false);
+  const showTable = bare ? table : tableToggled;
   const wide = width >= NARROW;
   const sized = width > 0;
 
@@ -487,6 +494,14 @@ export function Chart({
     }
   }, [option, sized, showTable]);
 
+  if (bare) {
+    return showTable ? (
+      <ChartTable spec={spec} onPick={onPick} />
+    ) : (
+      <div ref={holder} className="h-full min-h-0 w-full" />
+    );
+  }
+
   return (
     <figure
       id={`chart-${spec.id}`}
@@ -531,7 +546,7 @@ export function Chart({
   );
 }
 
-function ChartTable({ spec, onPick }: { spec: ChartSpec; onPick?: (pick: ChartPick) => void }) {
+export function ChartTable({ spec, onPick }: { spec: ChartSpec; onPick?: (pick: ChartPick) => void }) {
   return (
     <div className="max-h-80 overflow-auto rounded-md border border-rule">
       <table className="w-full text-sm">
