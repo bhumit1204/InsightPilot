@@ -2,6 +2,23 @@
 
 All notable changes to InsightPilot. Versions follow the phases in the [roadmap](README.md#roadmap).
 
+## 2.0.1: Why was one day low?
+
+- **A new question: "Why was one day high or low?"** Compares a day (or a few days) with the days before it, or with a stretch you name ("than 1–12 Jan"). It shows the gap, which groups made it, the same weekday in that stretch, any public holiday that day, and a daily chart with the day circled. It's in the question builder and can be asked in your own words.
+- **"News from around …" under answers** about a day, a change or a comparison opens the headlines in the side panel.
+- **Sturdier AI replies:** the reply is read even when the model writes the call as text, wraps it in a code block or thinks out loud first. One retry when a reply can't be read, more room for models that think before answering, and unreadable replies are logged (the model's words only) so they can be fixed.
+- Picking a suggested choice after "Which one did you mean?" replaces the previous choice instead of piling them up.
+
+## 2.0.0: You decide, AI understands
+
+- **Choose what to see after upload:** "Show me what stands out" (recommended, as before) or "I know what I need": pick the measure, how to add it up, the period, what to compare by and "only include" filters. Every page follows the choices; a bar on the Overview shows them, with Change and "Let the app pick instead".
+- **Or just describe it:** a sentence fills in the picks for you to check.
+- **Ask in your own words** on the Ask page: custom cards (one number, a line, lines per group, bars, a table) with their own filters and dates, or the app's questions (top, growth, compare, peak, why). Cards go to the dashboard or report, and "Not right? Change it" opens the tile editor.
+- **Describe the tile** in the dashboard's tile editor.
+- **Private by design:** the AI gets the sentence and column names only, and answers by filling in a form the server checks. Values like "IT" or "engg" are matched to the real data on the server. All numbers come from the app's own code.
+- Tiles can have their own dates and filters, and a number tile can cover the whole selection ("average salary for Sales in 2024").
+- `/api/health` reports whether AI is set up. New settings: `LLM_URL`, `LLM_TIMEOUT_SECONDS`.
+
 ## 1.4.0: Report builder
 
 - **A Report tab** with a simple word processor on an A4-like page. It starts with a report written from the analysis: a summary, what stands out, the two main charts, unusual days and a notes section.

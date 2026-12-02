@@ -41,6 +41,9 @@ export type Answer = Schemas["Answer"];
 export type QuestionOptions = Schemas["QuestionOptions"];
 export type Suggestion = Schemas["Suggestion"];
 export type ReportCover = Schemas["ReportCover"];
+export type Focus = Schemas["Focus"];
+export type FocusState = Schemas["FocusState"];
+export type Interpretation = Schemas["Interpretation"];
 export type ReportDocument = Schemas["ReportDocument"];
 
 /** The user's choices, as sent to the server. Empty means "let the app decide". */

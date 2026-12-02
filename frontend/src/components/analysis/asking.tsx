@@ -13,20 +13,33 @@ import {
   useState,
 } from "react";
 
-import type { Answer, Question } from "@/lib/api/client";
-import { useAsk } from "@/lib/api/hooks";
+import type { Answer, Interpretation, Question } from "@/lib/api/client";
+import { useAsk, useInterpret } from "@/lib/api/hooks";
 
 import { AnswerCard } from "./ask-parts";
 import { NewsPanel, type NewsWindow } from "./news-panel";
 import { SidePanel } from "./side-panel";
 
-export type Asked = { id: number; question: Question; answer?: Answer; error?: string };
+/**
+ * One thing asked: a question picked from the app, or a request in the user's own words
+ * (`text`), which the AI turns into a custom card (`result`) or one of the app's questions.
+ */
+export type Asked = {
+  id: number;
+  question?: Question;
+  text?: string;
+  result?: Interpretation;
+  answer?: Answer;
+  error?: string;
+};
 
 type Asking = {
   thread: Asked[]; // newest first
   busy: boolean;
   /** Ask a question. Outside the Ask page the answer opens in a side panel, next to the page. */
   ask: (question: Question) => void;
+  /** Ask in your own words. The result is kept in the same list, newest first. */
+  askInWords: (text: string) => void;
   remove: (id: number) => void;
   /** Open headlines from around a period in the side panel. */
   showNews: (window: NewsWindow) => void;
@@ -52,6 +65,7 @@ export function AskingProvider({
   children: ReactNode;
 }) {
   const mutation = useAsk(sessionId);
+  const interpret = useInterpret(sessionId);
   const pathname = usePathname();
   const onAskPage = pathname.endsWith("/ask");
   const [thread, setThread] = useState<Asked[]>([]);
@@ -69,15 +83,45 @@ export function AskingProvider({
       mutation
         .mutateAsync(question)
         .then((answer) =>
-          setThread((current) => current.map((a) => (a.id === id ? { ...a, answer } : a))),
+          setThread((current) =>
+            current.map((a) => (a.id === id ? { ...a, answer } : a)),
+          ),
         )
         .catch((error: Error) =>
           setThread((current) =>
-            current.map((a) => (a.id === id ? { ...a, error: error.message } : a)),
+            current.map((a) =>
+              a.id === id ? { ...a, error: error.message } : a,
+            ),
           ),
         );
     },
     [mutation, onAskPage],
+  );
+
+  const askInWords = useCallback(
+    (text: string) => {
+      const id = nextId.current++;
+      const update = (changes: Partial<Asked>) =>
+        setThread((current) =>
+          current.map((a) => (a.id === id ? { ...a, ...changes } : a)),
+        );
+      setThread((current) => [{ id, text }, ...current]);
+      interpret
+        .mutateAsync(text)
+        .then((result) =>
+          update(
+            result.kind === "question" && result.answer
+              ? {
+                  result,
+                  question: result.question ?? undefined,
+                  answer: result.answer,
+                }
+              : { result },
+          ),
+        )
+        .catch((error: Error) => update({ error: error.message }));
+    },
+    [interpret],
   );
 
   const remove = useCallback(
@@ -89,8 +133,23 @@ export function AskingProvider({
   const close = useCallback(() => setPanel(null), []);
 
   const value = useMemo(
-    () => ({ thread, busy: mutation.isPending, ask, remove, showNews }),
-    [thread, mutation.isPending, ask, remove, showNews],
+    () => ({
+      thread,
+      busy: mutation.isPending || interpret.isPending,
+      ask,
+      askInWords,
+      remove,
+      showNews,
+    }),
+    [
+      thread,
+      mutation.isPending,
+      interpret.isPending,
+      ask,
+      askInWords,
+      remove,
+      showNews,
+    ],
   );
 
   return (
@@ -98,7 +157,11 @@ export function AskingProvider({
       {children}
       {panel === "answer" && !onAskPage && thread[0] && (
         <SidePanel title="Answer" onClose={close}>
-          <AskedAnswer asked={thread[0]} onAsk={ask} busy={!thread[0].answer && !thread[0].error} />
+          <AskedAnswer
+            asked={thread[0]}
+            onAsk={ask}
+            busy={!thread[0].answer && !thread[0].error}
+          />
           {thread.length > 1 && (
             <Link
               href={`/sessions/${sessionId}/ask`}
@@ -159,5 +222,12 @@ export function AskedAnswer({
       </p>
     );
   }
-  return <AnswerCard answer={asked.answer} onAsk={onAsk} onClose={onClose} busy={busy} />;
+  return (
+    <AnswerCard
+      answer={asked.answer}
+      onAsk={onAsk}
+      onClose={onClose}
+      busy={busy}
+    />
+  );
 }

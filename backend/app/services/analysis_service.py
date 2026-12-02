@@ -241,9 +241,29 @@ def load_view(session_id: str, request: ViewRequest) -> LoadedView:
     )
 
 
+def focus_request(session_id: str) -> ViewRequest:
+    """The view the user asked for after upload, or an empty one (the app decides)."""
+    focus = storage.read_json(session_id, storage.FOCUS_FILE) or {}
+    if focus.get("mode") != "custom":
+        return ViewRequest()
+    return ViewRequest(
+        measure=focus.get("measure"),
+        how=focus.get("how"),
+        grain=focus.get("grain"),
+        start=focus.get("start"),
+        end=focus.get("end"),
+        group=focus.get("group"),
+        filters=list(focus.get("filters") or []),
+    )
+
+
 def get_analysis(session_id: str, request: ViewRequest | None = None) -> Analysis:
-    """Charts and insight cards for one view. Cached until the data or the context changes."""
-    request = request or ViewRequest()
+    """Charts and insight cards for one view. Cached until the data or the context changes.
+
+    With no choices at all, the user's focus (if they set one) is the view.
+    """
+    if request is None or request == ViewRequest():
+        request = focus_request(session_id)
     key = request.cache_key()
     cached = _cached(session_id, key)
     if cached is not None:

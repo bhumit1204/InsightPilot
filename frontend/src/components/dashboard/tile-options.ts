@@ -70,8 +70,10 @@ export function tileFromChart(
 ): Omit<Tile, "id" | "x" | "y" | "w" | "h"> | null {
   if (!chart.axis) return null;
   if (chart.axis.kind === "group" && chart.axis.column) {
-    return { show: "bars", measure, how, by: chart.axis.column };
+    return { show: "bars", over: "latest", measure, how, by: chart.axis.column };
   }
-  if (chart.series_column) return { show: "lines", measure, how, split: chart.series_column };
-  return { show: "line", measure, how, grain: chart.axis.grain ?? null };
+  if (chart.series_column) {
+    return { show: "lines", over: "latest", measure, how, split: chart.series_column };
+  }
+  return { show: "line", over: "latest", measure, how, grain: chart.axis.grain ?? null };
 }

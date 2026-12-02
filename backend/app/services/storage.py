@@ -21,6 +21,7 @@ TYPE_OVERRIDES_FILE = "type_overrides.json"  # column types the user set by hand
 CLEANING_LOG_FILE = "cleaning_log.json"  # every cleaning fix applied, in order
 CONTEXT_FILE = "context.json"  # what the data is about: domain, region, main metric
 ANALYSIS_FILE = "analysis.json"  # derived: charts and insight cards
+FOCUS_FILE = "focus.json"  # what the user said they need, picked after upload
 NEWS_FILE = "news.json"  # headlines already fetched, so a search is never paid for twice
 DERIVED_FILES = (TYPED_FILE, PROFILE_FILE, ANALYSIS_FILE)
 

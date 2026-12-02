@@ -183,6 +183,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/focus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Focus
+         * @description What the user said they need after upload (mode "unset" until they choose).
+         */
+        get: operations["read_focus_api_sessions__session_id__focus_get"];
+        /**
+         * Write Focus
+         * @description Keep the user's choices; with mode "custom" they become the default view everywhere.
+         */
+        put: operations["write_focus_api_sessions__session_id__focus_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/interpret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Interpret Request
+         * @description Understand a request in plain words with AI and answer it with the app's own code.
+         *
+         *     Only the sentence, the column names and the date range go to the AI, never the data.
+         */
+        post: operations["interpret_request_api_sessions__session_id__interpret_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/questions": {
         parameters: {
             query?: never;
@@ -515,6 +561,7 @@ export interface components {
              * @default []
              */
             follow_ups: components["schemas"]["Suggestion"][];
+            news?: components["schemas"]["NewsWindow"] | null;
         };
         /** Body_create_session_api_sessions_post */
         Body_create_session_api_sessions_post: {
@@ -854,6 +901,42 @@ export interface components {
             /** Value */
             value: string;
         };
+        /**
+         * Focus
+         * @description What the user said they need, picked right after upload.
+         *
+         *     "unset": not chosen yet (the app asks). "recommended": the app decides, as before.
+         *     "custom": these choices become the default view everywhere: Overview, the starter
+         *     dashboard and the starter report.
+         */
+        Focus: {
+            /**
+             * Mode
+             * @default unset
+             * @enum {string}
+             */
+            mode: "unset" | "recommended" | "custom";
+            /** Measure */
+            measure?: string | null;
+            /** How */
+            how?: string | null;
+            /** Grain */
+            grain?: string | null;
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+            /** Group */
+            group?: string | null;
+            /** Filters */
+            filters?: string[];
+        };
+        /** FocusState */
+        FocusState: {
+            focus: components["schemas"]["Focus"];
+            /** Sentence */
+            sentence?: string | null;
+        };
         /** GrainOption */
         GrainOption: {
             /** Grain */
@@ -888,6 +971,11 @@ export interface components {
              * @default
              */
             version: string;
+            /**
+             * Ai
+             * @default false
+             */
+            ai: boolean;
         };
         /** InsightCard */
         InsightCard: {
@@ -906,6 +994,54 @@ export interface components {
             /** Chart Id */
             chart_id?: string | null;
             why?: components["schemas"]["Question"] | null;
+        };
+        /** InterpretRequest */
+        InterpretRequest: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * Interpretation
+         * @description What the AI understood, after the app checked it, and the result the app computed.
+         *
+         *     card: a custom card (`tile`, with `start`, `end` and `filters`) and its `render`.
+         *     question: one of the app's questions and its `answer`.
+         *     clarify: the app needs one more detail; `choices` are ready-made replies.
+         *     unsupported: the app cannot do this yet; `message` says why.
+         */
+        Interpretation: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "card" | "question" | "clarify" | "unsupported";
+            /** Sentence */
+            sentence?: string | null;
+            tile?: components["schemas"]["Tile"] | null;
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+            /**
+             * Filters
+             * @default []
+             */
+            filters: string[];
+            render?: components["schemas"]["TileRender"] | null;
+            question?: components["schemas"]["Question"] | null;
+            answer?: components["schemas"]["Answer"] | null;
+            /** Message */
+            message?: string | null;
+            /**
+             * Choices
+             * @default []
+             */
+            choices: string[];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
         };
         /** MeasureOption */
         MeasureOption: {
@@ -963,6 +1099,20 @@ export interface components {
              * @default []
              */
             items: components["schemas"]["NewsItem"][];
+        };
+        /**
+         * NewsWindow
+         * @description Dates to look for news around, offered under an answer.
+         */
+        NewsWindow: {
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+            /** Label */
+            label: string;
+            /** Focus */
+            focus?: string | null;
         };
         /** NumberTile */
         NumberTile: {
@@ -1025,7 +1175,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "top" | "growth" | "compare" | "peak" | "why";
+            kind: "top" | "growth" | "compare" | "peak" | "why" | "day";
             /** Measure */
             measure?: string | null;
             /** How */
@@ -1225,6 +1375,18 @@ export interface components {
             split?: string | null;
             /** Grain */
             grain?: string | null;
+            /**
+             * Over
+             * @default latest
+             * @enum {string}
+             */
+            over: "latest" | "all";
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+            /** Filters */
+            filters?: string[];
             /**
              * X
              * @default 0
@@ -2034,6 +2196,215 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Analysis"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_focus_api_sessions__session_id__focus_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_focus_api_sessions__session_id__focus_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Focus"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    interpret_request_api_sessions__session_id__interpret_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterpretRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Interpretation"];
                 };
             };
             /** @description Bad Request */

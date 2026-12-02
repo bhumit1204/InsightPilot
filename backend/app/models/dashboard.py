@@ -18,6 +18,13 @@ class Tile(BaseModel):
     by: str | None = None  # the group column for bars and tables
     split: str | None = None  # for "lines": one line per value of this column
     grain: str | None = None
+    # For "number": "latest" compares the last period with the one before; "all" is one
+    # number over every row in the filters and dates ("average salary for IT in November").
+    over: Literal["latest", "all"] = "latest"
+    # The tile's own dates and filters ("only IT, November"), on top of the dashboard's.
+    start: str | None = None
+    end: str | None = None
+    filters: list[str] = Field(default_factory=list, max_length=10)
     x: int = Field(default=0, ge=0, le=11)
     y: int = Field(default=0, ge=0, le=500)
     w: int = Field(default=6, ge=2, le=12)

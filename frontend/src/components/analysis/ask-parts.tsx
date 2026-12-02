@@ -5,6 +5,7 @@ import {
   Check,
   FilePlus2,
   MessageCircleQuestion,
+  Newspaper,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -22,6 +23,7 @@ import type {
 } from "@/lib/api/client";
 import { useAddToReport } from "@/lib/api/hooks";
 
+import { useAsking } from "./asking";
 import { Chart } from "./chart";
 import { InlineSelect, type Option } from "./inline-select";
 
@@ -33,6 +35,7 @@ const KINDS: { kind: Kind; label: string }[] = [
   { kind: "compare", label: "How did one period compare with another?" },
   { kind: "peak", label: "When was it highest or lowest?" },
   { kind: "why", label: "Why did it change?" },
+  { kind: "day", label: "Why was one day high or low?" },
 ];
 
 export function Chips({
@@ -142,7 +145,14 @@ export function Builder({
         label="Kind of question"
         value={draft.kind}
         options={available.map((k) => ({ value: k.kind, label: k.label }))}
-        onChange={(kind) => set({ kind: kind as Kind, order: "most" })}
+        onChange={(kind) =>
+          set({
+            kind: kind as Kind,
+            order: "most",
+            // A day question starts on the last day of the data.
+            period: kind === "day" ? (controls.date_max ?? null) : null,
+          })
+        }
       />
       <p className="flex flex-wrap items-center gap-x-2 gap-y-2 leading-9">
         {draft.kind === "top" && (
@@ -251,6 +261,35 @@ export function Builder({
             <span>?</span>
           </>
         )}
+        {draft.kind === "day" && (
+          <>
+            <span>Why was</span>
+            {measure}
+            <InlineSelect
+              label="High or low"
+              value={draft.order ?? "most"}
+              options={[
+                { value: "most", label: "high" },
+                { value: "least", label: "low" },
+              ]}
+              onChange={(order) => set({ order: order as "most" | "least" })}
+            />
+            <span>on</span>
+            <input
+              type="date"
+              aria-label="Day"
+              value={draft.period ?? ""}
+              min={controls.date_min ?? undefined}
+              max={controls.date_max ?? undefined}
+              onChange={(event) => set({ period: event.target.value || null })}
+              className="h-9 rounded-md border border-rule bg-surface px-2 font-semibold text-chart-blue"
+            />
+            <span>?</span>
+            <span className="w-full text-xs text-ink-muted">
+              Compared with the two weeks before it.
+            </span>
+          </>
+        )}
         {draft.kind === "peak" && (
           <>
             <span>When was</span>
@@ -327,7 +366,10 @@ export function AnswerCard({
         )}
       </div>
       {answer.chart && <Chart spec={answer.chart} />}
-      <AddAnswerToReport answer={answer} />
+      <div className="flex flex-wrap items-center gap-2">
+        {answer.news && <NewsButton window={answer.news} />}
+        <AddAnswerToReport answer={answer} />
+      </div>
       {answer.follow_ups.length > 0 && (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-semibold text-ink-muted">Ask next</p>
@@ -376,5 +418,16 @@ function AddAnswerToReport({ answer }: { answer: Answer }) {
         </span>
       )}
     </div>
+  );
+}
+
+/** Headlines from around the day or period an answer is about, in the side panel. */
+function NewsButton({ window }: { window: NonNullable<Answer["news"]> }) {
+  const { showNews } = useAsking();
+  return (
+    <Button variant="secondary" size="sm" onClick={() => showNews(window)}>
+      <Newspaper aria-hidden />
+      News from around {window.label}
+    </Button>
   );
 }

@@ -12,9 +12,17 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from app.core.config import get_settings
 from app.core.errors import AppError
-from app.models.analysis import ChartSeries, ChartSpec
-from app.models.questions import Answer, PeriodOption, Question, QuestionOptions, Suggestion
+from app.models.analysis import ChartMark, ChartSeries, ChartSpec
+from app.models.questions import (
+    Answer,
+    NewsWindow,
+    PeriodOption,
+    Question,
+    QuestionOptions,
+    Suggestion,
+)
 from app.services.analysis_inputs import (
     FREQ,
     Grouping,
@@ -163,6 +171,12 @@ def question_text(data: Data, q: Question) -> str:
         return f"Why did {m.what_lower} change {span}{focus}?"
     if q.kind == "compare":
         return f"How did {_label(data, q.after)} compare with {_label(data, q.before)}{focus}?"
+    if q.kind == "day":
+        try:
+            when = _span_label(*_range(q.period or ""))
+        except ValueError:
+            when = q.period or "that day"
+        return f"Why was {m.what_lower} {'low' if q.order == 'least' else 'high'} on {when}{focus}?"
     if m.how == "count":
         return f"When were there the {'most' if q.order == 'most' else 'fewest'} records{focus}?"
     word = "highest" if q.order == "most" else "lowest"
@@ -629,9 +643,186 @@ def _why(data: Data, q: Question) -> Answer:
     return _answer(data, q, headline, detail, chart, follow, points)
 
 
+# --- one day against the days before it ----------------------------------------------------
+
+DAY_BASELINE_DAYS = 14
+DAY_POINTS = 4
+WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+ONE_DAY = pd.Timedelta(days=1)
+
+
+def _range(text: str) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """ "2019-01-13" or "2019-01-01..2019-01-12" -> first and last day."""
+    first, _, last = text.partition("..")
+    start = pd.Timestamp(first.strip()).normalize()
+    end = pd.Timestamp((last or first).strip()).normalize()
+    return (start, end) if start <= end else (end, start)
+
+
+def _day_text(day: pd.Timestamp) -> str:
+    return f"{day.day} {day.strftime('%b %Y')}"
+
+
+def _span_label(start: pd.Timestamp, end: pd.Timestamp) -> str:
+    if start == end:
+        return _day_text(start)
+    if start.year == end.year and start.month == end.month:
+        return f"{start.day}–{_day_text(end)}"
+    return f"{_day_text(start)} – {_day_text(end)}"
+
+
+def _rows_between(data: Data, frame: pd.DataFrame, start, end) -> pd.DataFrame:
+    dates = frame[data.time]
+    return frame[(dates >= start) & (dates < end + ONE_DAY)]
+
+
+def _per_day(data: Data, frame: pd.DataFrame) -> float:
+    """Totals and counts: the average day. Averages and rates: over all the rows."""
+    m = data.measure
+    if frame.empty:
+        return float("nan")
+    if m.additive:
+        days = frame[data.time].dt.normalize().nunique()
+        return m.total(frame) / max(days, 1)
+    return m.total(frame)
+
+
+def _day(data: Data, q: Question) -> Answer:
+    if data.time is None:
+        raise AppError("INVALID_QUESTION", "This data has no dates.")
+    try:
+        start, end = _range(q.period or "")
+        b_start, b_end = _range(q.before) if q.before else (None, None)
+    except ValueError as exc:
+        raise AppError("INVALID_QUESTION", "Pick a day, like 2019-01-13.") from exc
+    if b_start is None:
+        b_end = start - ONE_DAY
+        b_start = b_end - pd.Timedelta(days=DAY_BASELINE_DAYS - 1)
+    m = data.measure
+    rows = _rows_between(data, data.df, start, end)
+    when = _span_label(start, end)
+    if rows.empty:
+        raise AppError("INVALID_QUESTION", f"There are no rows on {when}.")
+    base = _rows_between(data, data.df, b_start, b_end)
+    usual_label = _span_label(b_start, b_end)
+    if base.empty:
+        raise AppError("INVALID_QUESTION", f"There are no rows in {usual_label} to compare with.")
+
+    value, usual = _per_day(data, rows), _per_day(data, base)
+    a_day = " a day" if m.additive else ""
+    several = start != end
+    if pd.isna(usual) or not usual:
+        change = 0.0
+    else:
+        change = (value - usual) / abs(usual)
+    low = change < 0
+    if abs(change) < SAME:
+        verdict = "about the same as usual"
+    else:
+        verdict = f"{format_percent(abs(change))} {'below' if low else 'above'} usual"
+    shown = f"{m.fmt(value)}{a_day if several else ''}"
+    headline = f"{m.what} on {when} was {shown}, {verdict}."
+    detail = f"Usual here means {m.fmt(usual)}{a_day}, from {usual_label}."
+
+    points: list[str] = []
+    focus = None
+    group = q.group if q.group in data.groups else data.best_group
+    if group and abs(change) >= SAME:
+        keys_now = rows[group].astype("string")
+        keys_base = base[group].astype("string")
+        days_now = rows[data.time].dt.normalize().nunique() or 1
+        days_base = base[data.time].dt.normalize().nunique() or 1
+        now = m.aggregate_by(rows, keys_now)
+        then = m.aggregate_by(base, keys_base)
+        if m.additive:  # each group's share of an average day, so the gaps add up
+            now, then = now / days_now, then / days_base
+        names = then.index.union(now.index)
+        missing = 0.0 if m.additive else float("nan")
+        gaps = now.reindex(names).fillna(missing) - then.reindex(names).fillna(missing)
+        gaps = gaps.dropna().sort_values(ascending=low)
+        for name, gap in gaps.head(DAY_POINTS).items():
+            if (gap < 0) != low or not gap:
+                continue
+            had = now.get(name, 0.0) if m.additive else now.get(name, float("nan"))
+            points.append(
+                f"{name}: {m.fmt(float(had))} against {m.fmt(float(then.get(name, 0.0)))} "
+                f"usually ({_signed(m, float(gap))})"
+            )
+        if len(gaps):
+            focus = str(gaps.index[0])
+            if points:
+                points.insert(0, f"By {lower_label(group)}, the biggest gaps:")
+
+    if not several:
+        weekday = start.day_of_week
+        same = base[base[data.time].dt.day_of_week == weekday]
+        if not same.empty:
+            usual_same = _per_day(data, same)
+            points.append(
+                f"Other {WEEKDAYS[weekday]}s in {usual_label}: {m.fmt(usual_same)}{a_day}. "
+                f"{_day_text(start)} was a {WEEKDAYS[weekday]}."
+            )
+        from app.services.anomalies import _holiday_calendar  # avoids a circular import
+
+        inputs = build_inputs(data.df, data.profile, data.context, m)
+        calendar = _holiday_calendar(inputs, data.context.get("region"))
+        if calendar is not None and start.date() in calendar:
+            points.append(f"It was a public holiday: {calendar.get(start.date())}.")
+
+    # Every day from the comparison stretch to the day asked about, the day circled.
+    span = _rows_between(data, data.df, b_start, end)
+    daily = m.aggregate_by(span, span[data.time].dt.normalize()).sort_index()
+    labels = [_day_text(d) for d in daily.index]
+    marks = [
+        ChartMark(category=_day_text(d), label=when, direction="down" if low else "up")
+        for d in daily.index
+        if start <= d <= end
+    ]
+    chart = ChartSpec(
+        id="answer",
+        kind="line",
+        title=f"{m.what} by day",
+        caption=f"{when} against {usual_label}.",
+        reading="Each point is one day. The circled point is the day asked about.",
+        value_label=m.what,
+        value_format=value_format(Inputs(data.df, m, None, [])),
+        categories=labels,
+        series=[ChartSeries(name=m.what, values=[clean_number(v) for v in daily.values])],
+        marks=marks,
+    )
+    q = q.model_copy(
+        update={
+            "period": f"{start.date()}" if not several else f"{start.date()}..{end.date()}",
+            "before": f"{b_start.date()}..{b_end.date()}",
+            "order": "least" if low else "most",
+            "group": group,
+        }
+    )
+    follow: list[Question] = []
+    if focus and group:
+        follow.append(q.model_copy(update={"filters": [*q.filters, f"{group}={focus}"],
+                                           "group": None}))  # fmt: skip
+    answer = _answer(data, q, headline, detail, chart, follow, points)
+    answer.news = _news(start, end, when, focus)
+    return answer
+
+
+def _news(start, end, label: str, focus: str | None = None) -> NewsWindow | None:
+    if not get_settings().news_enabled:
+        return None
+    return NewsWindow(start=f"{start.date()}", end=f"{end.date()}", label=label, focus=focus)
+
+
 # --- entry points --------------------------------------------------------------------------
 
-ANSWERS = {"top": _top, "growth": _growth, "compare": _compare, "peak": _peak, "why": _why}
+ANSWERS = {
+    "top": _top,
+    "growth": _growth,
+    "compare": _compare,
+    "peak": _peak,
+    "why": _why,
+    "day": _day,
+}
 
 
 def answer(session_id: str, question: Question) -> Answer:
@@ -646,7 +837,15 @@ def answer(session_id: str, question: Question) -> Answer:
         observed = data.df[data.time].dropna().dt.to_period(freq).unique()
         data.grain = question.grain
         data.periods = pd.PeriodIndex(sorted(observed), freq=freq)
-    return ANSWERS[question.kind](data, question)
+    result = ANSWERS[question.kind](data, question)
+    asked = result.question
+    if result.news is None and asked.kind in ("why", "compare") and asked.after and data.grain:
+        # News from the later period, the one that changed.
+        period = pd.Period(asked.after, freq=FREQ[data.grain])
+        result.news = _news(
+            period.start_time, period.end_time.normalize(), period_label(period, data.grain)
+        )
+    return result
 
 
 def options(session_id: str) -> QuestionOptions:

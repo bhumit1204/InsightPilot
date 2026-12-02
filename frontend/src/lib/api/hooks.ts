@@ -14,6 +14,7 @@ import {
   type ContextResponse,
   type ContextUpdate,
   type Profile,
+  type Focus,
   type Question,
   type ReportDocument,
   type Dashboard,
@@ -40,6 +41,7 @@ export const queryKeys = {
   dashboard: (id: string) => ["session", id, "dashboard"] as const,
   tiles: (id: string) => ["session", id, "tiles"] as const,
   report: (id: string) => ["session", id, "report-document"] as const,
+  focus: (id: string) => ["session", id, "focus"] as const,
   news: (id: string, start: string, end: string, focus?: string | null) =>
     ["session", id, "news", start, end, focus ?? ""] as const,
 };
@@ -200,6 +202,47 @@ export function useResetDashboard(sessionId: string) {
       ),
     onSuccess: (saved) =>
       client.setQueryData(queryKeys.dashboard(sessionId), saved),
+  });
+}
+
+/** What the user said they need after upload ("unset" until they choose). */
+export function useFocus(sessionId: string) {
+  return useQuery({
+    queryKey: queryKeys.focus(sessionId),
+    queryFn: () => unwrap(api.GET("/api/sessions/{session_id}/focus", path(sessionId))),
+  });
+}
+
+/** Keep the user's focus. Every page that starts from the analysis is worked out again. */
+export function useSaveFocus(sessionId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (focus: Focus) =>
+      unwrap(api.PUT("/api/sessions/{session_id}/focus", { ...path(sessionId), body: focus })),
+    onSuccess: async (state) => {
+      client.setQueryData(queryKeys.focus(sessionId), state);
+      await Promise.all(
+        [
+          queryKeys.analysis(sessionId),
+          queryKeys.dashboard(sessionId),
+          queryKeys.tiles(sessionId),
+          queryKeys.report(sessionId),
+        ].map((queryKey) => client.invalidateQueries({ queryKey })),
+      );
+    },
+  });
+}
+
+/**
+ * Understand a request in plain words. The AI only fills in a form; the server checks it
+ * and works out the result with its own code.
+ */
+export function useInterpret(sessionId: string) {
+  return useMutation({
+    mutationFn: (text: string) =>
+      unwrap(
+        api.POST("/api/sessions/{session_id}/interpret", { ...path(sessionId), body: { text } }),
+      ),
   });
 }
 

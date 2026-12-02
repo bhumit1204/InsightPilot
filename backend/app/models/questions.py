@@ -19,6 +19,15 @@ class QuestionOptions(BaseModel):
     period_noun: str | None = None  # "year", "quarter", "month"
 
 
+class NewsWindow(BaseModel):
+    """Dates to look for news around, offered under an answer."""
+
+    start: str
+    end: str
+    label: str  # "13 Jan 2019"
+    focus: str | None = None  # a group that stood out, to narrow the search
+
+
 class Answer(BaseModel):
     question: Question  # with the app's choices filled in
     text: str  # the question as a sentence
@@ -27,3 +36,4 @@ class Answer(BaseModel):
     points: list[str] = []  # the reasons, one short line each ("Electronics: +₹3.1 crore")
     chart: ChartSpec | None = None
     follow_ups: list[Suggestion] = []
+    news: NewsWindow | None = None
