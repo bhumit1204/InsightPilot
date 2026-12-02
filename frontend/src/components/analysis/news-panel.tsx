@@ -3,7 +3,6 @@
 import { ExternalLink, LoaderCircle, Newspaper } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import type { Anomaly } from "@/lib/api/client";
 import { useNews } from "@/lib/api/hooks";
 import { formatDate } from "@/lib/format";
 
@@ -11,8 +10,15 @@ import { formatDate } from "@/lib/format";
  * Headlines from the days around an unusual stretch. Clearly a hint, not a cause:
  * news from the same week is not proof that it moved the numbers.
  */
-export function NewsPanel({ sessionId, anomaly }: { sessionId: string; anomaly: Anomaly }) {
-  const news = useNews(sessionId, anomaly.start, anomaly.end, anomaly.focus, true);
+export type NewsWindow = {
+  start: string; // ISO dates of the stretch; the search adds a few days either side
+  end: string;
+  label: string; // "May 2020", "25 Mar – 31 Mar 2020"
+  focus?: string | null; // a group that caused it, to narrow the search
+};
+
+export function NewsPanel({ sessionId, window }: { sessionId: string; window: NewsWindow }) {
+  const news = useNews(sessionId, window.start, window.end, window.focus, true);
 
   if (news.isPending) {
     return (
@@ -36,7 +42,7 @@ export function NewsPanel({ sessionId, anomaly }: { sessionId: string; anomaly: 
   const result = news.data;
   return (
     <section
-      aria-label={`News from around ${anomaly.label}`}
+      aria-label={`News from around ${window.label}`}
       className="flex flex-col gap-2 rounded-md border border-rule bg-paper p-3"
     >
       <p className="flex items-center gap-2 text-sm font-semibold">

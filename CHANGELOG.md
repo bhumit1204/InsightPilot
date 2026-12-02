@@ -2,6 +2,17 @@
 
 All notable changes to InsightPilot. Versions follow the phases in the [roadmap](README.md#roadmap).
 
+## 1.2.0: Tap a chart
+
+- **Tap any point or bar** (on Overview and Explore) for a small menu right there:
+  - a point in time: why it changed from the period before, a comparison with the same time a year earlier, and news from around then (offered first on unusual points);
+  - a line that is one group: the same questions for that group, and "Show only" it;
+  - a bar: show only that group, why it changed, how it did against the year before, and which region (product…) leads within it.
+- The whole column or row of a category counts as a tap, not just the thin line, so it works on phones.
+- Keyboard route: in "Show numbers", each row's name opens the same menu.
+- News opens in the side panel, like answers.
+- The API marks what each chart's categories stand for (`axis`, `series_column`).
+
 ## 1.1.0: A clearer layout
 
 - **Four tabs, one job each:** Overview (start here: what stands out, the main chart, what is worth a look), Explore (all charts, with the choices in a labelled panel beside them, and the unusual days with their checks and news), Ask (questions and every answer, newest first), and Data (what was tidied, how each column was read, deleting the file).

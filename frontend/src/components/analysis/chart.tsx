@@ -371,8 +371,31 @@ function chartHeight(spec: ChartSpec): number {
 }
 
 /** One chart from the server's spec, with a table of the same numbers one click away. */
-export function Chart({ spec }: { spec: ChartSpec }) {
+/** Where someone tapped: which category (and line), and where on screen to open a menu. */
+export type ChartPick = {
+  index: number;
+  seriesIndex: number | null; // the nearest line, on charts with several
+  x: number; // viewport coordinates
+  y: number;
+  keyboard?: boolean; // opened from the keyboard: move focus into the menu
+};
+
+export function Chart({
+  spec,
+  onPick,
+}: {
+  spec: ChartSpec;
+  /** Makes each point and bar tappable; also turns the table's row names into buttons. */
+  onPick?: (pick: ChartPick) => void;
+}) {
   const colors = useChartColors();
+  // The click handler is set up once per chart; these keep it reading the latest values.
+  const pickRef = useRef(onPick);
+  const specRef = useRef(spec);
+  useEffect(() => {
+    pickRef.current = onPick;
+    specRef.current = spec;
+  });
   const holder = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [showTable, setShowTable] = useState(false);
@@ -403,6 +426,46 @@ export function Chart({ spec }: { spec: ChartSpec }) {
     setWidth(element.clientWidth);
     const chart = echarts.init(element, null, { renderer: "svg" });
     instance.current = chart;
+    // A tap anywhere in a category's column or row counts, not just on the thin line or the
+    // dot: big targets are easier to hit, especially on a phone.
+    const zr = chart.getZr();
+    const locate = (offsetX: number, offsetY: number) => {
+      const current = specRef.current;
+      if (!pickRef.current || !current.axis || !chart.containPixel("grid", [offsetX, offsetY])) {
+        return null;
+      }
+      const [a, b] = chart.convertFromPixel({ gridIndex: 0 }, [offsetX, offsetY]) as number[];
+      const index = Math.round(current.kind === "bar" && current.horizontal ? b : a);
+      if (!(index >= 0 && index < current.categories.length)) return null;
+      let seriesIndex: number | null = null;
+      if (current.kind === "line" && current.series.length > 1) {
+        let best = Infinity;
+        current.series.forEach((series, i) => {
+          const value = series.values[index];
+          if (value === null || value === undefined) return;
+          const [, y] = chart.convertToPixel({ seriesIndex: i }, [index, value]) as number[];
+          if (Math.abs(y - offsetY) < best) {
+            best = Math.abs(y - offsetY);
+            seriesIndex = i;
+          }
+        });
+      }
+      return { index, seriesIndex };
+    };
+    zr.on("click", (event) => {
+      const found = locate(event.offsetX, event.offsetY);
+      if (found) {
+        // The menu takes the tooltip's place (after a moment: a touch shows the tooltip last).
+        chart.dispatchAction({ type: "hideTip" });
+        window.setTimeout(() => chart.dispatchAction({ type: "hideTip" }), 80);
+        // From the chart's own position: a touch event has no clientX of its own.
+        const box = element.getBoundingClientRect();
+        pickRef.current?.({ ...found, x: box.left + event.offsetX, y: box.top + event.offsetY });
+      }
+    });
+    zr.on("mousemove", (event) => {
+      if (locate(event.offsetX, event.offsetY)) zr.setCursorStyle("pointer");
+    });
     const observer = new ResizeObserver(([entry]) => {
       setWidth(entry.contentRect.width);
       chart.resize();
@@ -446,7 +509,7 @@ export function Chart({ spec }: { spec: ChartSpec }) {
       </figcaption>
 
       {showTable ? (
-        <ChartTable spec={spec} />
+        <ChartTable spec={spec} onPick={onPick} />
       ) : (
         <div ref={holder} style={{ height: chartHeight(spec) }} className="w-full" />
       )}
@@ -454,7 +517,12 @@ export function Chart({ spec }: { spec: ChartSpec }) {
       {(spec.reading || spec.note) && (
         <div className="flex flex-col gap-0.5 text-xs text-ink-muted">
           {spec.reading && !showTable && (
-            <p>{spec.reading} Point at or tap the chart to see exact numbers.</p>
+            <p>
+              {spec.reading}{" "}
+              {onPick && spec.axis
+                ? `Tap a ${spec.kind === "bar" ? "bar" : "point"} for more: why it changed, news, comparisons.`
+                : "Point at or tap the chart to see exact numbers."}
+            </p>
           )}
           {spec.note && <p>{spec.note}</p>}
         </div>
@@ -463,7 +531,7 @@ export function Chart({ spec }: { spec: ChartSpec }) {
   );
 }
 
-function ChartTable({ spec }: { spec: ChartSpec }) {
+function ChartTable({ spec, onPick }: { spec: ChartSpec; onPick?: (pick: ChartPick) => void }) {
   return (
     <div className="max-h-80 overflow-auto rounded-md border border-rule">
       <table className="w-full text-sm">
@@ -483,7 +551,28 @@ function ChartTable({ spec }: { spec: ChartSpec }) {
           {spec.categories.map((category, row) => (
             <tr key={category} className="border-t border-rule">
               <th scope="row" className="px-3 py-1.5 text-left font-normal">
-                {category}
+                {onPick && spec.axis && spec.axis.keys[row] !== null ? (
+                  // Keyboard route to the same menu a tap on the chart opens.
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    onClick={(event) => {
+                      const box = event.currentTarget.getBoundingClientRect();
+                      onPick({
+                        index: row,
+                        seriesIndex: null,
+                        x: box.left,
+                        y: box.bottom,
+                        keyboard: event.detail === 0, // Enter or Space, not a click
+                      });
+                    }}
+                    className="text-left font-semibold text-chart-blue underline-offset-4 hover:underline"
+                  >
+                    {category}
+                  </button>
+                ) : (
+                  category
+                )}
               </th>
               {spec.series.map((s) => (
                 <td key={s.name} className="px-3 py-1.5 text-right tabular-nums">

@@ -10,7 +10,7 @@ At most four charts, so the page stays calm:
 import numpy as np
 import pandas as pd
 
-from app.models.analysis import ChartSeries, ChartSpec, ValueFormat
+from app.models.analysis import ChartAxis, ChartSeries, ChartSpec, ValueFormat
 from app.services.analysis_inputs import (
     FREQ,
     GRAIN_ORDER,
@@ -65,6 +65,17 @@ def trend_chart(inputs: Inputs) -> ChartSpec | None:
         value_format=value_format(inputs),
         categories=[time.label(p) for p in time.periods],
         series=[ChartSeries(name=inputs.measure.what, values=[clean_number(v) for v in values])],
+        axis=time_axis(time.periods, time.grain),
+    )
+
+
+def time_axis(periods: pd.PeriodIndex, grain: str) -> ChartAxis:
+    return ChartAxis(
+        kind="time",
+        keys=[str(p) for p in periods],
+        grain=grain,
+        starts=[p.start_time.date().isoformat() for p in periods],
+        ends=[p.end_time.date().isoformat() for p in periods],
     )
 
 
@@ -104,6 +115,11 @@ def breakdown_chart(inputs: Inputs, grouping: Grouping, chart_id: str) -> ChartS
         value_format=value_format(inputs),
         categories=names,
         series=[series],
+        axis=ChartAxis(
+            kind="group",
+            keys=[*(str(n) for n in shown.index), *([None] if len(rest_names) else [])],
+            column=grouping.column,
+        ),
     )
 
 
@@ -163,6 +179,8 @@ def group_trend_chart(inputs: Inputs, grouping: Grouping) -> ChartSpec | None:
         value_format=value_format(inputs),
         categories=[period_label(p, grain) for p in periods],
         series=series,
+        axis=time_axis(periods, grain),
+        series_column=grouping.column,
     )
 
 

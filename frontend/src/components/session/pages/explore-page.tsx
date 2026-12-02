@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { AnomalyList } from "@/components/analysis/anomaly-list";
 import { useAsking } from "@/components/analysis/asking";
-import { Chart } from "@/components/analysis/chart";
+import { InteractiveChart } from "@/components/analysis/chart-actions";
 import { ExplorePanel } from "@/components/analysis/explore-panel";
 import { showChart } from "@/components/analysis/show-chart";
 import { useView } from "@/components/analysis/use-view";
@@ -112,7 +112,7 @@ export function ExplorePage({ sessionId }: { sessionId: string }) {
           <div className={`grid items-start gap-4 xl:grid-cols-2 ${fade}`}>
             {arrange(data.charts).map((spec) => (
               <div key={spec.id} className={spec.kind === "line" ? "xl:col-span-2" : undefined}>
-                <Chart spec={spec} />
+                <InteractiveChart spec={spec} analysis={data} sessionId={sessionId} />
               </div>
             ))}
           </div>

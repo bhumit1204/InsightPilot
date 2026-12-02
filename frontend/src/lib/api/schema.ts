@@ -424,6 +424,33 @@ export interface components {
             /** File */
             file: string;
         };
+        /**
+         * ChartAxis
+         * @description What each category of a chart stands for, so a tap on it can ask about it.
+         */
+        ChartAxis: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "time" | "group";
+            /** Keys */
+            keys: (string | null)[];
+            /** Grain */
+            grain?: string | null;
+            /**
+             * Starts
+             * @default []
+             */
+            starts: string[];
+            /**
+             * Ends
+             * @default []
+             */
+            ends: string[];
+            /** Column */
+            column?: string | null;
+        };
         /** ChartMark */
         ChartMark: {
             /** Category */
@@ -482,6 +509,9 @@ export interface components {
              * @default []
              */
             marks: components["schemas"]["ChartMark"][];
+            axis?: components["schemas"]["ChartAxis"] | null;
+            /** Series Column */
+            series_column?: string | null;
         };
         /** CleanLog */
         CleanLog: {

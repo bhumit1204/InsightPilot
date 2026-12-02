@@ -18,8 +18,8 @@ const TIPS = [
   },
   {
     icon: MousePointerClick,
-    title: "Point at a chart",
-    text: "Hover or tap a line or bar to see its exact number. “Show numbers” turns any chart into a table.",
+    title: "Tap a chart",
+    text: "Tap a point or bar for why it changed, news from then, and comparisons. “Show numbers” turns any chart into a table.",
   },
 ];
 

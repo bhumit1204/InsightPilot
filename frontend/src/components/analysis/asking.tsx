@@ -18,6 +18,7 @@ import type { Answer, Question } from "@/lib/api/client";
 import { useAsk } from "@/lib/api/hooks";
 
 import { AnswerCard } from "./ask-parts";
+import { NewsPanel, type NewsWindow } from "./news-panel";
 
 export type Asked = { id: number; question: Question; answer?: Answer; error?: string };
 
@@ -27,6 +28,8 @@ type Asking = {
   /** Ask a question. Outside the Ask page the answer opens in a side panel, next to the page. */
   ask: (question: Question) => void;
   remove: (id: number) => void;
+  /** Open headlines from around a period in the side panel. */
+  showNews: (window: NewsWindow) => void;
 };
 
 const AskingContext = createContext<Asking | null>(null);
@@ -52,14 +55,15 @@ export function AskingProvider({
   const pathname = usePathname();
   const onAskPage = pathname.endsWith("/ask");
   const [thread, setThread] = useState<Asked[]>([]);
-  const [panelOpen, setPanelOpen] = useState(false);
+  // What the side panel shows: the latest answer, or news; null when closed.
+  const [panel, setPanel] = useState<"answer" | NewsWindow | null>(null);
   const nextId = useRef(1);
 
   const ask = useCallback(
     (question: Question) => {
       const id = nextId.current++;
       setThread((current) => [{ id, question }, ...current]);
-      if (!onAskPage) setPanelOpen(true);
+      if (!onAskPage) setPanel("answer");
       // mutateAsync, not mutate: each question gets its own answer even when several are
       // asked before the first comes back.
       mutation
@@ -81,22 +85,36 @@ export function AskingProvider({
     [],
   );
 
+  const showNews = useCallback((window: NewsWindow) => setPanel(window), []);
+  const close = useCallback(() => setPanel(null), []);
+
   const value = useMemo(
-    () => ({ thread, busy: mutation.isPending, ask, remove }),
-    [thread, mutation.isPending, ask, remove],
+    () => ({ thread, busy: mutation.isPending, ask, remove, showNews }),
+    [thread, mutation.isPending, ask, remove, showNews],
   );
 
   return (
     <AskingContext.Provider value={value}>
       {children}
-      {panelOpen && !onAskPage && thread[0] && (
-        <AnswerPanel
-          sessionId={sessionId}
-          asked={thread[0]}
-          count={thread.length}
-          onAsk={ask}
-          onClose={() => setPanelOpen(false)}
-        />
+      {panel === "answer" && !onAskPage && thread[0] && (
+        <SidePanel title="Answer" onClose={close}>
+          <AskedAnswer asked={thread[0]} onAsk={ask} busy={!thread[0].answer && !thread[0].error} />
+          {thread.length > 1 && (
+            <Link
+              href={`/sessions/${sessionId}/ask`}
+              onClick={close}
+              className="inline-flex items-center gap-2 self-start text-sm font-semibold text-chart-blue underline-offset-4 hover:underline"
+            >
+              <MessagesSquare aria-hidden className="size-4" />
+              See all {thread.length} answers on the Ask page
+            </Link>
+          )}
+        </SidePanel>
+      )}
+      {panel !== null && panel !== "answer" && (
+        <SidePanel title={`News from around ${panel.label}`} onClose={close}>
+          <NewsPanel sessionId={sessionId} window={panel} />
+        </SidePanel>
       )}
     </AskingContext.Provider>
   );
@@ -144,19 +162,15 @@ export function AskedAnswer({
   return <AnswerCard answer={asked.answer} onAsk={onAsk} onClose={onClose} busy={busy} />;
 }
 
-/** The answer slides in beside the page, so people keep their place. */
-function AnswerPanel({
-  sessionId,
-  asked,
-  count,
-  onAsk,
+/** Answers and news slide in beside the page, so people keep their place. */
+function SidePanel({
+  title,
   onClose,
+  children,
 }: {
-  sessionId: string;
-  asked: Asked;
-  count: number;
-  onAsk: (question: Question) => void;
+  title: string;
   onClose: () => void;
+  children: ReactNode;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -173,7 +187,7 @@ function AnswerPanel({
     <div className="fixed inset-0 z-40 flex justify-end">
       <button
         type="button"
-        aria-label="Close the answer"
+        aria-label="Close"
         tabIndex={-1}
         onClick={onClose}
         className="absolute inset-0 bg-ink/30"
@@ -181,11 +195,11 @@ function AnswerPanel({
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="Answer"
+        aria-label={title}
         className="relative flex h-full w-full max-w-xl flex-col gap-4 overflow-y-auto bg-paper p-4 shadow-2xl sm:p-6"
       >
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-bold">Answer</h2>
+          <h2 className="text-lg font-bold">{title}</h2>
           <button
             ref={closeRef}
             type="button"
@@ -196,17 +210,7 @@ function AnswerPanel({
             Close
           </button>
         </div>
-        <AskedAnswer asked={asked} onAsk={onAsk} busy={!asked.answer && !asked.error} />
-        {count > 1 && (
-          <Link
-            href={`/sessions/${sessionId}/ask`}
-            onClick={onClose}
-            className="inline-flex items-center gap-2 self-start text-sm font-semibold text-chart-blue underline-offset-4 hover:underline"
-          >
-            <MessagesSquare aria-hidden className="size-4" />
-            See all {count} answers on the Ask page
-          </Link>
-        )}
+        {children}
       </aside>
     </div>
   );
