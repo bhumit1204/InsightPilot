@@ -4,7 +4,7 @@
 
 InsightPilot is a data analyst assistant for small businesses and non-technical teams. Upload any CSV (sales, HR, expenses) and it profiles the data, builds charts, writes plain-language insights, answers your questions, and explains unusual jumps and dips using the data itself and news from that time.
 
-> **Status:** v1.3.0. Upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and puts it all in a PDF. No AI is involved yet; v2 adds it. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
+> **Status:** v1.4.0. Upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and lets you write a report from it in a simple editor and download it as a PDF. No AI is involved yet; v2 adds it. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ---
 
@@ -58,7 +58,7 @@ InsightPilot is built in two versions.
 | Clearer layout: Overview, Explore, Ask and Data tabs | v1.1 | Done |
 | Tap a chart point or bar for Why, News, Compare and Show only | v1.2 | Done |
 | Dashboard builder | v1.3 | Done |
-| Report builder with an editable Word file | v1.4 | Planned |
+| Report builder: a simple editor that downloads as PDF | v1.4 | Done |
 | Plain-English questions | v2 | Planned |
 | AI-written explanations with sources | v2 | Planned |
 | Market radar: forecast plus news signals | v2 | Planned |
@@ -217,6 +217,8 @@ To run the API image locally: `docker build -t insightpilot-api .` then `docker 
 | GET | `/api/sessions/{session_id}/news?start=&end=&focus=` | Headlines from around an unusual stretch (cached per session) |
 | GET, PUT, DELETE | `/api/sessions/{session_id}/dashboard` | The dashboard (a starter one until saved); PUT saves it or loads a layout file, DELETE starts over |
 | POST | `/api/sessions/{session_id}/tiles` | Work out one tile (a number, line, lines per group, bars or table) with the dashboard's filters |
+| GET, PUT, DELETE | `/api/sessions/{session_id}/report-document` | The report being written (a starter one until saved): a cover and the editor's document. DELETE starts over |
+| POST | `/api/sessions/{session_id}/report-document/pdf` | The report sent in the body, as a PDF |
 | GET | `/api/sessions/{session_id}/report.pdf` | The current view as a PDF: findings, unusual days and charts (same parameters as `/analysis`) |
 | GET | `/api/sessions/{session_id}/analysis` | Up to 4 charts and 5 plain-language insights for one view. Optional: `measure`, `how`, `grain`, `start`, `end`, `group`, `filter=column=value` (repeatable). The response lists every sensible choice in `controls` (cached per view; rebuilt after a fix or a context change) |
 
@@ -393,6 +395,17 @@ The Dashboard tab starts with tiles made from the analysis: the headline number 
 - **Keep the layout:** the dashboard is deleted with the upload after 24 hours, so "Save layout file" downloads it as a small JSON file and "Load layout file" applies it to a new upload. Tiles about columns the new file does not have are left out, with a note.
 - **Print or save as PDF** prints just the dashboard.
 
+### Report
+
+The Report tab is a simple word processor on a page, built with [TipTap](https://tiptap.dev). It starts with a report written from the analysis (a summary, what stands out, the two main charts, unusual days and a place for notes), and everything in it can be changed.
+
+- **Cover page:** your logo (PNG or JPEG under 500 KB), organisation, title, subtitle, who prepared it and the date.
+- **Toolbar:** undo and redo; normal text, title, heading and small heading; bold, italic and underline; bullet and numbered lists; quotes; left, centre and right alignment; a line across the page; and "Start a new page".
+- **Insert:** any chart from the analysis, any answer from the Ask page (text and chart), findings and unusual days, one at a time or as a list. Charts and answers can also be sent from anywhere with "Add this chart to the report" in a chart's tap menu, or "Add to report" under an answer.
+- **Charts** are blocks you can drag, move up or down, or remove. They keep their numbers, so the report stays as written.
+- **Saves by itself** while you type. **Start over** brings back the starter report.
+- **Download PDF** prints what is on the page: the cover on its own page, then the text and charts in A4.
+
 ### Session storage
 
 Each upload gets its own folder:
@@ -408,6 +421,7 @@ Each upload gets its own folder:
 | `analysis.json` | Charts and insights for the last 20 views, cleared whenever the data or context changes |
 | `news.json` | Headlines already found, so the same search is never repeated |
 | `dashboard.json` | The dashboard's tiles, layout and filters, once changed |
+| `report-document.json` | The report being written, once changed |
 
 A folder is deleted `SESSION_TTL_HOURS` (24) hours after the upload: on startup, every hour after that, and whenever an expired session is opened.
 
@@ -435,7 +449,7 @@ All errors use one format:
 | 10.1 | Clearer layout (tabs, one job per page) | v1.1 | Done |
 | 10.2 | Click-on-chart actions | v1.2 | Done |
 | 10.3 | Dashboard builder | v1.3 | Done |
-| 10.4 | Report builder (PDF and Word) | v1.4 | Next |
+| 10.4 | Report builder (simple editor, PDF) | v1.4 | Done |
 | 11 | LLM adapter and context guess | v2 | |
 | 12 | Plain-English intent parser | v2 | |
 | 13 | LLM insights and news explanations | v2 | |

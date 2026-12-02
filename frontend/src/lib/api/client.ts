@@ -40,6 +40,8 @@ export type Question = Schemas["Question"];
 export type Answer = Schemas["Answer"];
 export type QuestionOptions = Schemas["QuestionOptions"];
 export type Suggestion = Schemas["Suggestion"];
+export type ReportCover = Schemas["ReportCover"];
+export type ReportDocument = Schemas["ReportDocument"];
 
 /** The user's choices, as sent to the server. Empty means "let the app decide". */
 export type ViewParams = {
@@ -53,12 +55,12 @@ export type ViewParams = {
 };
 
 /** Must match MAX_UPLOAD_MB on the backend; checked here first so people wait less. */
-export const MAX_UPLOAD_MB = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB ?? 50) || 50;
+export const MAX_UPLOAD_MB =
+  Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB ?? 50) || 50;
 
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(
-  /\/$/,
-  "",
-);
+export const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
+).replace(/\/$/, "");
 
 export const api = createClient<paths>({ baseUrl: API_URL });
 
@@ -68,7 +70,12 @@ export class ApiError extends Error {
   readonly status: number;
   readonly details?: unknown;
 
-  constructor(code: string, message: string, status: number, details?: unknown) {
+  constructor(
+    code: string,
+    message: string,
+    status: number,
+    details?: unknown,
+  ) {
     super(message);
     this.name = "ApiError";
     this.code = code;
@@ -82,14 +89,20 @@ export class ApiError extends Error {
   }
 }
 
-type ErrorShape = { error?: { code?: string; message?: string; details?: unknown } };
+type ErrorShape = {
+  error?: { code?: string; message?: string; details?: unknown };
+};
 
 function fromBody(body: unknown, status: number): ApiError {
   const error = (body as ErrorShape | undefined)?.error;
   if (error?.code && error.message) {
     return new ApiError(error.code, error.message, status, error.details);
   }
-  return new ApiError("HTTP_ERROR", `The server answered with status ${status}.`, status);
+  return new ApiError(
+    "HTTP_ERROR",
+    `The server answered with status ${status}.`,
+    status,
+  );
 }
 
 function networkError(): ApiError {
@@ -150,4 +163,41 @@ export function uploadCsv(
     form.append("file", file);
     xhr.send(form);
   });
+}
+
+/** Turn the report the user wrote into a PDF and save it. Returns the file name. */
+export async function downloadReportPdf(
+  sessionId: string,
+  document: ReportDocument,
+): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetch(
+      `${API_URL}/api/sessions/${sessionId}/report-document/pdf`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(document),
+      },
+    );
+  } catch {
+    throw networkError();
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined);
+    throw fromBody(body, response.status);
+  }
+  const blob = await response.blob();
+  const header = response.headers.get("Content-Disposition") ?? "";
+  const match = /filename\*=UTF-8''([^;]+)/.exec(header);
+  const name = match ? decodeURIComponent(match[1]) : "report.pdf";
+  const url = URL.createObjectURL(blob);
+  const link = window.document.createElement("a");
+  link.href = url;
+  link.download = name;
+  window.document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return name;
 }

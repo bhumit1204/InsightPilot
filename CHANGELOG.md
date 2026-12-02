@@ -2,6 +2,17 @@
 
 All notable changes to InsightPilot. Versions follow the phases in the [roadmap](README.md#roadmap).
 
+## 1.4.0: Report builder
+
+- **A Report tab** with a simple word processor on an A4-like page. It starts with a report written from the analysis: a summary, what stands out, the two main charts, unusual days and a notes section.
+- **Edit it like a document:** text styles (normal, title, heading, small heading), bold, italic, underline, bullet and numbered lists, quotes, alignment, lines and page breaks, with undo and redo.
+- **A cover page** with your logo, organisation, title, subtitle, author and date.
+- **Insert** charts, answers, findings and unusual days where the cursor is. Chart blocks can be dragged, moved up or down and removed.
+- **"Add this chart to the report"** in every chart's tap menu, and **"Add to report"** under every answer.
+- **Saves by itself**; **Start over** brings back the starter report; **Download PDF** prints it with the cover on its own page.
+- The header's "Download PDF report" is now **"Make a report"**, which opens the Report tab.
+- Validation errors from the API now always come back as a readable 422 message.
+
 ## 1.3.0: Dashboard
 
 - **A Dashboard tab** that starts with tiles made from the analysis: the headline number against last year, the number of records, the trend, two breakdowns and the top groups over time.

@@ -1,10 +1,26 @@
 "use client";
 
-import { ArrowRight, MessageCircleQuestion, X } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  FilePlus2,
+  MessageCircleQuestion,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useState } from "react";
 
+import { answerBlocks } from "@/components/report/blocks";
+
 import { Button } from "@/components/ui/button";
-import type { Answer, Controls, Question, QuestionOptions } from "@/lib/api/client";
+import type {
+  Answer,
+  Controls,
+  Question,
+  QuestionOptions,
+} from "@/lib/api/client";
+import { useAddToReport } from "@/lib/api/hooks";
 
 import { Chart } from "./chart";
 import { InlineSelect, type Option } from "./inline-select";
@@ -38,7 +54,10 @@ export function Chips({
             onClick={() => onPick(item.question)}
             className="inline-flex items-center gap-2 rounded-full border border-rule bg-paper px-3 py-1.5 text-left text-sm font-semibold text-ink transition-colors hover:border-chart-blue hover:text-chart-blue focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60"
           >
-            <MessageCircleQuestion aria-hidden className="size-4 shrink-0 text-chart-blue" />
+            <MessageCircleQuestion
+              aria-hidden
+              className="size-4 shrink-0 text-chart-blue"
+            />
             {item.label}
           </button>
         </li>
@@ -63,7 +82,8 @@ export function Builder({
   const hasDates = Boolean(controls.date_max);
   const available = KINDS.filter(({ kind }) => {
     if (kind === "top") return controls.groups.length > 0;
-    if (kind === "growth") return controls.groups.length > 0 && periods.length >= 2;
+    if (kind === "growth")
+      return controls.groups.length > 0 && periods.length >= 2;
     if (kind === "compare" || kind === "why") return periods.length >= 2;
     return hasDates;
   });
@@ -79,13 +99,20 @@ export function Builder({
   });
   if (!available.length) return null;
 
-  const set = (changes: Partial<Question>) => setDraft((d) => ({ ...d, ...changes }));
-  const measures: Option[] = controls.measures.map((m) => ({ value: m.id, label: m.label }));
+  const set = (changes: Partial<Question>) =>
+    setDraft((d) => ({ ...d, ...changes }));
+  const measures: Option[] = controls.measures.map((m) => ({
+    value: m.id,
+    label: m.label,
+  }));
   const groups: Option[] = controls.groups.map((g) => ({
     value: g.column,
     label: g.label.toLowerCase(),
   }));
-  const periodOptions: Option[] = periods.map((p) => ({ value: p.key, label: p.label }));
+  const periodOptions: Option[] = periods.map((p) => ({
+    value: p.key,
+    label: p.label,
+  }));
   const measure = (
     <InlineSelect
       label="What to measure"
@@ -139,7 +166,10 @@ export function Builder({
                 <InlineSelect
                   label="When"
                   value={draft.period ?? ""}
-                  options={[{ value: "", label: "all the data" }, ...periodOptions]}
+                  options={[
+                    { value: "", label: "all the data" },
+                    ...periodOptions,
+                  ]}
                   onChange={(period) => set({ period: period || null })}
                 />
               </>
@@ -275,7 +305,10 @@ export function AnswerCard({
             <ul className="mt-2 flex flex-col gap-1 text-sm">
               {answer.points.map((point) => (
                 <li key={point} className="flex gap-2">
-                  <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-chart-blue" />
+                  <span
+                    aria-hidden
+                    className="mt-2 size-1.5 shrink-0 rounded-full bg-chart-blue"
+                  />
                   {point}
                 </li>
               ))}
@@ -294,6 +327,7 @@ export function AnswerCard({
         )}
       </div>
       {answer.chart && <Chart spec={answer.chart} />}
+      <AddAnswerToReport answer={answer} />
       {answer.follow_ups.length > 0 && (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-semibold text-ink-muted">Ask next</p>
@@ -301,5 +335,46 @@ export function AnswerCard({
         </div>
       )}
     </article>
+  );
+}
+
+/** Put this answer, with its chart, at the end of the report. */
+function AddAnswerToReport({ answer }: { answer: Answer }) {
+  const { id } = useParams<{ id: string }>();
+  const add = useAddToReport(id);
+  if (add.isSuccess) {
+    return (
+      <p
+        role="status"
+        className="flex items-center gap-2 text-sm text-ink-muted"
+      >
+        <Check aria-hidden className="size-4 text-ok" />
+        Added to your report.
+        <Link
+          href={`/sessions/${id}/report`}
+          className="font-semibold text-ink underline underline-offset-4"
+        >
+          Open it
+        </Link>
+      </p>
+    );
+  }
+  return (
+    <div className="flex items-center gap-3">
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={add.isPending}
+        onClick={() => add.mutate(answerBlocks(answer))}
+      >
+        <FilePlus2 aria-hidden />
+        {add.isPending ? "Adding…" : "Add to report"}
+      </Button>
+      {add.error && (
+        <span role="alert" className="text-sm text-danger">
+          {add.error.message}
+        </span>
+      )}
+    </div>
   );
 }

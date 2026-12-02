@@ -44,6 +44,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # The browser may read the PDF's file name only if it is listed here.
+    expose_headers=["Content-Disposition"],
 )
 
 register_exception_handlers(app)

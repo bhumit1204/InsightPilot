@@ -55,7 +55,11 @@ VERDICTS = {
 _FONT_DIR = Path(font_manager.findfont("DejaVu Sans")).parent
 pdfmetrics.registerFont(TTFont("Body", str(_FONT_DIR / "DejaVuSans.ttf")))
 pdfmetrics.registerFont(TTFont("Body-Bold", str(_FONT_DIR / "DejaVuSans-Bold.ttf")))
-pdfmetrics.registerFontFamily("Body", normal="Body", bold="Body-Bold")
+pdfmetrics.registerFont(TTFont("Body-Italic", str(_FONT_DIR / "DejaVuSans-Oblique.ttf")))
+pdfmetrics.registerFont(TTFont("Body-BoldItalic", str(_FONT_DIR / "DejaVuSans-BoldOblique.ttf")))
+pdfmetrics.registerFontFamily(
+    "Body", normal="Body", bold="Body-Bold", italic="Body-Italic", boldItalic="Body-BoldItalic"
+)
 
 STYLES = {
     "title": ParagraphStyle("title", fontName="Body-Bold", fontSize=20, leading=25,
@@ -93,7 +97,31 @@ def chart_png(spec: ChartSpec, width_mm: float = 174) -> bytes:
         ax.spines[side].set_color(RULE)
     ax.tick_params(colors=MUTED, length=0)
 
-    if spec.kind == "line":
+    if spec.kind == "waterfall":
+        values = [v or 0.0 for v in spec.series[0].values]
+        last = len(values) - 1
+        running, bottoms, heights, colours = values[0], [], [], []
+        for i, value in enumerate(values):
+            if i in (0, last):
+                bottoms.append(0.0)
+                heights.append(value)
+                colours.append(SERIES[0])
+                continue
+            bottoms.append(running if value >= 0 else running + value)
+            heights.append(abs(value))
+            colours.append(SERIES[2] if value >= 0 else SERIES[1])
+            running += value
+        ax.bar(range(len(values)), heights, bottom=bottoms, color=colours, width=0.6)
+        low = min(b for b in bottoms[1:-1] + [values[0], values[-1]])
+        high = max(b + h for b, h in zip(bottoms, heights, strict=True))
+        pad = (high - low) * 0.15 or abs(high) * 0.05
+        if low > 0:  # cut the scale so small steps show, as on screen
+            ax.set_ylim(bottom=max(0, low - pad), top=high + pad)
+        ax.set_xticks(range(len(values)))
+        ax.set_xticklabels(spec.categories, rotation=20, ha="right", fontsize=7)
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: _fmt(v, fmt)))
+        ax.grid(axis="y", color=RULE, linewidth=0.6)
+    elif spec.kind == "line":
         x = range(len(spec.categories))
         for index, series in enumerate(spec.series):
             color = OTHER if series.other else SERIES[index % len(SERIES)]

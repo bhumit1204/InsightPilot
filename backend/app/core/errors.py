@@ -32,7 +32,16 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(request: Request, exc: RequestValidationError):
-        return error_response(422, "VALIDATION_ERROR", "Invalid request.", exc.errors())
+        # Only plain fields: the raw errors can hold the exception itself, which JSON cannot.
+        details = [
+            {"loc": list(e.get("loc", ())), "msg": str(e.get("msg", "")), "type": e.get("type")}
+            for e in exc.errors()
+        ]
+        message = "Invalid request."
+        first = details[0]["msg"] if details else ""
+        if first.startswith("Value error, "):  # our own validators speak in sentences
+            message = first.removeprefix("Value error, ")
+        return error_response(422, "VALIDATION_ERROR", message, details)
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http_error(request: Request, exc: StarletteHTTPException):

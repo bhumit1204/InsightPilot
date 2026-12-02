@@ -1,6 +1,11 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
@@ -10,6 +15,7 @@ import {
   type ContextUpdate,
   type Profile,
   type Question,
+  type ReportDocument,
   type Dashboard,
   type SavedDashboard,
   type Tile,
@@ -28,15 +34,19 @@ export const queryKeys = {
   context: (id: string) => ["session", id, "context"] as const,
   cleanLog: (id: string) => ["session", id, "clean-log"] as const,
   analysis: (id: string) => ["session", id, "analysis"] as const,
-  view: (id: string, view: ViewParams) => ["session", id, "analysis", view] as const,
+  view: (id: string, view: ViewParams) =>
+    ["session", id, "analysis", view] as const,
   questions: (id: string) => ["session", id, "questions"] as const,
   dashboard: (id: string) => ["session", id, "dashboard"] as const,
   tiles: (id: string) => ["session", id, "tiles"] as const,
+  report: (id: string) => ["session", id, "report-document"] as const,
   news: (id: string, start: string, end: string, focus?: string | null) =>
     ["session", id, "news", start, end, focus ?? ""] as const,
 };
 
-const path = (sessionId: string) => ({ params: { path: { session_id: sessionId } } });
+const path = (sessionId: string) => ({
+  params: { path: { session_id: sessionId } },
+});
 
 export function useHealth() {
   return useQuery({
@@ -58,7 +68,9 @@ export function useSamples() {
 export function useStartFromSample() {
   return useMutation({
     mutationFn: (key: string) =>
-      unwrap(api.POST("/api/samples/{key}/sessions", { params: { path: { key } } })),
+      unwrap(
+        api.POST("/api/samples/{key}/sessions", { params: { path: { key } } }),
+      ),
   });
 }
 
@@ -76,7 +88,8 @@ export function useUploadCsv() {
 export function useSessionInfo(sessionId: string) {
   return useQuery({
     queryKey: queryKeys.info(sessionId),
-    queryFn: () => unwrap(api.GET("/api/sessions/{session_id}", path(sessionId))),
+    queryFn: () =>
+      unwrap(api.GET("/api/sessions/{session_id}", path(sessionId))),
     staleTime: Infinity, // never changes after upload
   });
 }
@@ -84,21 +97,24 @@ export function useSessionInfo(sessionId: string) {
 export function useProfile(sessionId: string) {
   return useQuery({
     queryKey: queryKeys.profile(sessionId),
-    queryFn: () => unwrap(api.GET("/api/sessions/{session_id}/profile", path(sessionId))),
+    queryFn: () =>
+      unwrap(api.GET("/api/sessions/{session_id}/profile", path(sessionId))),
   });
 }
 
 export function useDataContext(sessionId: string) {
   return useQuery({
     queryKey: queryKeys.context(sessionId),
-    queryFn: () => unwrap(api.GET("/api/sessions/{session_id}/context", path(sessionId))),
+    queryFn: () =>
+      unwrap(api.GET("/api/sessions/{session_id}/context", path(sessionId))),
   });
 }
 
 export function useCleanLog(sessionId: string) {
   return useQuery({
     queryKey: queryKeys.cleanLog(sessionId),
-    queryFn: () => unwrap(api.GET("/api/sessions/{session_id}/clean/log", path(sessionId))),
+    queryFn: () =>
+      unwrap(api.GET("/api/sessions/{session_id}/clean/log", path(sessionId))),
   });
 }
 
@@ -139,7 +155,8 @@ function useRefreshAfterCleaning(sessionId: string) {
 export function useDashboard(sessionId: string) {
   return useQuery({
     queryKey: queryKeys.dashboard(sessionId),
-    queryFn: () => unwrap(api.GET("/api/sessions/{session_id}/dashboard", path(sessionId))),
+    queryFn: () =>
+      unwrap(api.GET("/api/sessions/{session_id}/dashboard", path(sessionId))),
   });
 }
 
@@ -149,10 +166,15 @@ export function useSaveDashboard(sessionId: string) {
   return useMutation({
     mutationFn: (dashboard: Dashboard) =>
       unwrap(
-        api.PUT("/api/sessions/{session_id}/dashboard", { ...path(sessionId), body: dashboard }),
+        api.PUT("/api/sessions/{session_id}/dashboard", {
+          ...path(sessionId),
+          body: dashboard,
+        }),
       ),
     onMutate: (dashboard) => {
-      const previous = client.getQueryData<SavedDashboard>(queryKeys.dashboard(sessionId));
+      const previous = client.getQueryData<SavedDashboard>(
+        queryKeys.dashboard(sessionId),
+      );
       client.setQueryData<SavedDashboard>(queryKeys.dashboard(sessionId), {
         dashboard,
         notes: [],
@@ -160,9 +182,11 @@ export function useSaveDashboard(sessionId: string) {
       return { previous };
     },
     onError: (_error, _dashboard, saved) => {
-      if (saved?.previous) client.setQueryData(queryKeys.dashboard(sessionId), saved.previous);
+      if (saved?.previous)
+        client.setQueryData(queryKeys.dashboard(sessionId), saved.previous);
     },
-    onSuccess: (saved) => client.setQueryData(queryKeys.dashboard(sessionId), saved),
+    onSuccess: (saved) =>
+      client.setQueryData(queryKeys.dashboard(sessionId), saved),
   });
 }
 
@@ -171,8 +195,91 @@ export function useResetDashboard(sessionId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      unwrap(api.DELETE("/api/sessions/{session_id}/dashboard", path(sessionId))),
-    onSuccess: (saved) => client.setQueryData(queryKeys.dashboard(sessionId), saved),
+      unwrap(
+        api.DELETE("/api/sessions/{session_id}/dashboard", path(sessionId)),
+      ),
+    onSuccess: (saved) =>
+      client.setQueryData(queryKeys.dashboard(sessionId), saved),
+  });
+}
+
+/** The report being written, or a starter one made from the analysis. */
+export function useReportDocument(sessionId: string) {
+  return useQuery({
+    queryKey: queryKeys.report(sessionId),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/sessions/{session_id}/report-document", path(sessionId)),
+      ),
+    // The editor owns the text while it is open; refetching would only fight it.
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Save the report. The editor already shows the change, so only the cache is updated. */
+export function useSaveReportDocument(sessionId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (document: ReportDocument) =>
+      unwrap(
+        api.PUT("/api/sessions/{session_id}/report-document", {
+          ...path(sessionId),
+          body: document,
+        }),
+      ),
+    onMutate: (document) =>
+      client.setQueryData(queryKeys.report(sessionId), document),
+  });
+}
+
+/** Throw the report away and get the starter one back. */
+export function useResetReportDocument(sessionId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.DELETE(
+          "/api/sessions/{session_id}/report-document",
+          path(sessionId),
+        ),
+      ),
+    onSuccess: (document) =>
+      client.setQueryData(queryKeys.report(sessionId), document),
+  });
+}
+
+/** Add blocks (a chart, a heading, a paragraph) to the end of the report from anywhere. */
+export function useAddToReport(sessionId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (blocks: Record<string, unknown>[]) => {
+      const current = await client.fetchQuery({
+        queryKey: queryKeys.report(sessionId),
+        queryFn: () =>
+          unwrap(
+            api.GET(
+              "/api/sessions/{session_id}/report-document",
+              path(sessionId),
+            ),
+          ),
+      });
+      const content = Array.isArray(current.doc.content)
+        ? current.doc.content
+        : [];
+      const next = {
+        ...current,
+        doc: { ...current.doc, content: [...content, ...blocks] },
+      };
+      return unwrap(
+        api.PUT("/api/sessions/{session_id}/report-document", {
+          ...path(sessionId),
+          body: next,
+        }),
+      );
+    },
+    onSuccess: (document) =>
+      client.setQueryData(queryKeys.report(sessionId), document),
   });
 }
 
@@ -185,7 +292,13 @@ export function useTile(
   tile: Tile,
   scope: { start?: string | null; end?: string | null; filters: string[] },
 ) {
-  const what = { ...tile, x: undefined, y: undefined, w: undefined, h: undefined };
+  const what = {
+    ...tile,
+    x: undefined,
+    y: undefined,
+    w: undefined,
+    h: undefined,
+  };
   return useQuery({
     queryKey: [...queryKeys.tiles(sessionId), what, scope] as const,
     queryFn: () =>
@@ -203,7 +316,8 @@ export function useTile(
 export function useQuestions(sessionId: string) {
   return useQuery({
     queryKey: queryKeys.questions(sessionId),
-    queryFn: () => unwrap(api.GET("/api/sessions/{session_id}/questions", path(sessionId))),
+    queryFn: () =>
+      unwrap(api.GET("/api/sessions/{session_id}/questions", path(sessionId))),
   });
 }
 
@@ -239,7 +353,12 @@ export function useNews(
 export function useAsk(sessionId: string) {
   return useMutation({
     mutationFn: (question: Question) =>
-      unwrap(api.POST("/api/sessions/{session_id}/ask", { ...path(sessionId), body: question })),
+      unwrap(
+        api.POST("/api/sessions/{session_id}/ask", {
+          ...path(sessionId),
+          body: question,
+        }),
+      ),
   });
 }
 
@@ -247,7 +366,12 @@ export function useApplyFix(sessionId: string) {
   const refresh = useRefreshAfterCleaning(sessionId);
   return useMutation({
     mutationFn: (fix: CleanRequest) =>
-      unwrap(api.POST("/api/sessions/{session_id}/clean", { ...path(sessionId), body: fix })),
+      unwrap(
+        api.POST("/api/sessions/{session_id}/clean", {
+          ...path(sessionId),
+          body: fix,
+        }),
+      ),
     onSuccess: (result) => refresh(result.profile),
   });
 }
@@ -255,7 +379,10 @@ export function useApplyFix(sessionId: string) {
 export function useResetCleaning(sessionId: string) {
   const refresh = useRefreshAfterCleaning(sessionId);
   return useMutation({
-    mutationFn: () => unwrap(api.POST("/api/sessions/{session_id}/clean/reset", path(sessionId))),
+    mutationFn: () =>
+      unwrap(
+        api.POST("/api/sessions/{session_id}/clean/reset", path(sessionId)),
+      ),
     onSuccess: refresh,
   });
 }
@@ -264,12 +391,21 @@ export function useConfirmContext(sessionId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (update: ContextUpdate) =>
-      unwrap(api.PUT("/api/sessions/{session_id}/context", { ...path(sessionId), body: update })),
+      unwrap(
+        api.PUT("/api/sessions/{session_id}/context", {
+          ...path(sessionId),
+          body: update,
+        }),
+      ),
     onSuccess: (response: ContextResponse) => {
       client.setQueryData(queryKeys.context(sessionId), response);
       // A new main measure or region changes every chart.
-      void client.invalidateQueries({ queryKey: queryKeys.analysis(sessionId) });
-      void client.invalidateQueries({ queryKey: queryKeys.questions(sessionId) });
+      void client.invalidateQueries({
+        queryKey: queryKeys.analysis(sessionId),
+      });
+      void client.invalidateQueries({
+        queryKey: queryKeys.questions(sessionId),
+      });
       void client.invalidateQueries({ queryKey: queryKeys.tiles(sessionId) });
     },
   });
