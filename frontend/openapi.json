@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "InsightPilot API",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "paths": {
     "/api/health": {
@@ -1851,6 +1851,77 @@
         ],
         "title": "Body_create_session_api_sessions_post"
       },
+      "ChartAxis": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "time",
+              "group"
+            ],
+            "title": "Kind"
+          },
+          "keys": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Keys"
+          },
+          "grain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grain"
+          },
+          "starts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Starts",
+            "default": []
+          },
+          "ends": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ends",
+            "default": []
+          },
+          "column": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "keys"
+        ],
+        "title": "ChartAxis",
+        "description": "What each category of a chart stands for, so a tap on it can ask about it."
+      },
       "ChartMark": {
         "properties": {
           "category": {
@@ -1996,6 +2067,27 @@
             "type": "array",
             "title": "Marks",
             "default": []
+          },
+          "axis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChartAxis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "series_column": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series Column"
           }
         },
         "type": "object",

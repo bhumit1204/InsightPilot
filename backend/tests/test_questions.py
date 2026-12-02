@@ -186,3 +186,43 @@ def test_why_refuses_medians(retail):
     )
     assert response.status_code == 400
     assert "totals, counts and averages" in response.json()["error"]["message"]
+
+
+# --- taps on a chart: the axis tells what a point or bar stands for -----------------------
+
+
+def test_chart_axes_describe_each_category(retail):
+    session_id, _ = retail
+    charts = {
+        c["id"]: c for c in client.get(f"/api/sessions/{session_id}/analysis").json()["charts"]
+    }
+    trend = charts["trend"]
+    axis = trend["axis"]
+    assert axis["kind"] == "time" and axis["grain"] == "monthly"
+    assert len(axis["keys"]) == len(trend["categories"])
+    assert (axis["keys"][0], axis["starts"][0], axis["ends"][0]) == (
+        "2019-01",
+        "2019-01-01",
+        "2019-01-31",
+    )
+    bars = charts["breakdown"]["axis"]
+    assert bars["kind"] == "group" and bars["column"] == "category"
+    assert charts["group-trend"]["series_column"] == "category"
+
+
+def test_questions_from_a_tapped_point(retail):
+    session_id, _ = retail
+    trend = client.get(f"/api/sessions/{session_id}/analysis").json()["charts"][0]
+    keys = trend["axis"]["keys"]
+    may = keys.index("2020-05")
+    why = ask(session_id, kind="why", before=keys[may - 1], after=keys[may], grain="monthly")
+    assert why["text"] == "Why did total revenue (INR) change from Apr 2020 to May 2020?"
+    last_year = ask(session_id, kind="compare", before="2019-05", after="2020-05", grain="monthly")
+    assert last_year["headline"].startswith("Revenue (INR) was")
+    assert last_year["chart"]["categories"][0] == "Day 1"
+
+
+def test_questions_about_a_tapped_bar(retail):
+    session_id, _ = retail
+    answer = ask(session_id, kind="top", group="region", filters=["category=Electronics"])
+    assert answer["text"] == "Which region has the most revenue (INR) for Electronics?"

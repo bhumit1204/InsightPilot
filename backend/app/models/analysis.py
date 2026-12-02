@@ -24,6 +24,17 @@ class ChartMark(BaseModel):
     direction: Literal["up", "down"]
 
 
+class ChartAxis(BaseModel):
+    """What each category of a chart stands for, so a tap on it can ask about it."""
+
+    kind: Literal["time", "group"]
+    keys: list[str | None]  # period keys ("2020-05") or group names; None: "12 others"
+    grain: str | None = None  # time: monthly, yearly...
+    starts: list[str] = []  # time: the first and last day of each period (ISO)
+    ends: list[str] = []
+    column: str | None = None  # group: the column the bars are groups of
+
+
 class ChartSpec(BaseModel):
     id: str
     kind: Literal["line", "bar", "waterfall"]  # waterfall: start, steps up or down, end
@@ -37,6 +48,8 @@ class ChartSpec(BaseModel):
     categories: list[str]  # x-axis labels for lines, bar labels for bars
     series: list[ChartSeries]
     marks: list[ChartMark] = []  # unusual points to circle on a line chart
+    axis: ChartAxis | None = None  # what the categories are; None: nothing to tap
+    series_column: str | None = None  # lines that are groups of this column
 
 
 class Question(BaseModel):

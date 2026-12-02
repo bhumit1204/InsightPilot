@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowRight, CheckCircle2, CircleHelp } from "lucide-reac
 import Link from "next/link";
 
 import { useAsking } from "@/components/analysis/asking";
-import { Chart } from "@/components/analysis/chart";
+import { InteractiveChart } from "@/components/analysis/chart-actions";
 import { FirstTimeTips } from "@/components/analysis/first-time-tips";
 import { InsightList } from "@/components/analysis/insight-list";
 import { keyFigure, storySentence } from "@/components/session/data-story";
@@ -98,7 +98,11 @@ export function OverviewPage({ sessionId }: { sessionId: string }) {
                   <ArrowRight aria-hidden className="size-4" />
                 </Link>
               </div>
-              <Chart spec={analysis.data.charts[0]} />
+              <InteractiveChart
+                spec={analysis.data.charts[0]}
+                analysis={analysis.data}
+                sessionId={sessionId}
+              />
             </section>
           )}
 

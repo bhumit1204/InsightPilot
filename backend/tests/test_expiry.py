@@ -58,4 +58,4 @@ def test_zero_keeps_uploads(settings, monkeypatch):
 
 
 def test_health_reports_the_version():
-    assert client.get("/api/health").json() == {"status": "ok", "version": "1.1.0"}
+    assert client.get("/api/health").json() == {"status": "ok", "version": "1.2.0"}

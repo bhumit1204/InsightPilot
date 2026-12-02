@@ -140,7 +140,15 @@ export function AnomalyList({
               )}
               {newsFor.has(anomaly.id) && (
                 <div className="pl-11">
-                  <NewsPanel sessionId={sessionId} anomaly={anomaly} />
+                  <NewsPanel
+                    sessionId={sessionId}
+                    window={{
+                      start: anomaly.start,
+                      end: anomaly.end,
+                      label: anomaly.label,
+                      focus: anomaly.focus,
+                    }}
+                  />
                 </div>
               )}
             </li>
