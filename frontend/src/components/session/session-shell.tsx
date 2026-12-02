@@ -59,10 +59,10 @@ export function SessionShell({ sessionId, children }: { sessionId: string; child
   return (
     <AskingProvider sessionId={sessionId}>
       <div className="flex flex-col gap-6 pb-20 sm:pb-0">
-        <header className="flex flex-col gap-3">
+        <header className="flex flex-col gap-3 print:gap-1">
           <Link
             href="/"
-            className="inline-flex items-center gap-1 self-start text-sm text-ink-muted underline-offset-4 hover:underline"
+            className="inline-flex items-center gap-1 self-start text-sm print:hidden text-ink-muted underline-offset-4 hover:underline"
           >
             <ArrowLeft aria-hidden className="size-4" />
             Upload another file
@@ -75,13 +75,20 @@ export function SessionShell({ sessionId, children }: { sessionId: string; child
                   {storyTitle(ctx)}
                 </h1>
                 {!editing && !unsure && (
-                  <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setEditing(true)}
+                    className="print:hidden"
+                  >
                     Not right? Change
                   </Button>
                 )}
               </div>
             </div>
-            <ReportLink sessionId={sessionId} />
+            <div className="print:hidden">
+              <ReportLink sessionId={sessionId} />
+            </div>
           </div>
           {(editing || unsure) && (
             <ContextEditor

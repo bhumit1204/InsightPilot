@@ -10,6 +10,9 @@ import {
   type ContextUpdate,
   type Profile,
   type Question,
+  type Dashboard,
+  type SavedDashboard,
+  type Tile,
   unwrap,
   type ViewParams,
   uploadCsv,
@@ -27,6 +30,8 @@ export const queryKeys = {
   analysis: (id: string) => ["session", id, "analysis"] as const,
   view: (id: string, view: ViewParams) => ["session", id, "analysis", view] as const,
   questions: (id: string) => ["session", id, "questions"] as const,
+  dashboard: (id: string) => ["session", id, "dashboard"] as const,
+  tiles: (id: string) => ["session", id, "tiles"] as const,
   news: (id: string, start: string, end: string, focus?: string | null) =>
     ["session", id, "news", start, end, focus ?? ""] as const,
 };
@@ -126,7 +131,72 @@ function useRefreshAfterCleaning(sessionId: string) {
     void client.invalidateQueries({ queryKey: queryKeys.cleanLog(sessionId) });
     void client.invalidateQueries({ queryKey: queryKeys.analysis(sessionId) });
     void client.invalidateQueries({ queryKey: queryKeys.questions(sessionId) });
+    void client.invalidateQueries({ queryKey: queryKeys.tiles(sessionId) });
   };
+}
+
+/** The saved dashboard, or a starter one made from the analysis. */
+export function useDashboard(sessionId: string) {
+  return useQuery({
+    queryKey: queryKeys.dashboard(sessionId),
+    queryFn: () => unwrap(api.GET("/api/sessions/{session_id}/dashboard", path(sessionId))),
+  });
+}
+
+/** Save the dashboard. The screen changes at once; the server's copy follows. */
+export function useSaveDashboard(sessionId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (dashboard: Dashboard) =>
+      unwrap(
+        api.PUT("/api/sessions/{session_id}/dashboard", { ...path(sessionId), body: dashboard }),
+      ),
+    onMutate: (dashboard) => {
+      const previous = client.getQueryData<SavedDashboard>(queryKeys.dashboard(sessionId));
+      client.setQueryData<SavedDashboard>(queryKeys.dashboard(sessionId), {
+        dashboard,
+        notes: [],
+      });
+      return { previous };
+    },
+    onError: (_error, _dashboard, saved) => {
+      if (saved?.previous) client.setQueryData(queryKeys.dashboard(sessionId), saved.previous);
+    },
+    onSuccess: (saved) => client.setQueryData(queryKeys.dashboard(sessionId), saved),
+  });
+}
+
+/** Throw the dashboard away and get the starter one back. */
+export function useResetDashboard(sessionId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(api.DELETE("/api/sessions/{session_id}/dashboard", path(sessionId))),
+    onSuccess: (saved) => client.setQueryData(queryKeys.dashboard(sessionId), saved),
+  });
+}
+
+/**
+ * One tile's chart or number. Its place on the grid is left out of the key, so moving or
+ * resizing a tile never fetches it again.
+ */
+export function useTile(
+  sessionId: string,
+  tile: Tile,
+  scope: { start?: string | null; end?: string | null; filters: string[] },
+) {
+  const what = { ...tile, x: undefined, y: undefined, w: undefined, h: undefined };
+  return useQuery({
+    queryKey: [...queryKeys.tiles(sessionId), what, scope] as const,
+    queryFn: () =>
+      unwrap(
+        api.POST("/api/sessions/{session_id}/tiles", {
+          ...path(sessionId),
+          body: { tile, ...scope },
+        }),
+      ),
+    placeholderData: keepPreviousData,
+  });
 }
 
 /** Ready-made questions for this data, and the periods questions can compare. */
@@ -200,6 +270,7 @@ export function useConfirmContext(sessionId: string) {
       // A new main measure or region changes every chart.
       void client.invalidateQueries({ queryKey: queryKeys.analysis(sessionId) });
       void client.invalidateQueries({ queryKey: queryKeys.questions(sessionId) });
+      void client.invalidateQueries({ queryKey: queryKeys.tiles(sessionId) });
     },
   });
 }

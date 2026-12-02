@@ -34,7 +34,7 @@ from app.services.anomalies import build_anomalies, mark_trend
 from app.services.charts import build_charts
 from app.services.context_service import get_context
 from app.services.insights import build_insights
-from app.services.measures import HOW_LABELS, ROWS, build_measure, measure_choices
+from app.services.measures import HOW_LABELS, ROWS, Measure, build_measure, measure_choices
 from app.services.profile_service import get_profile, load_typed_data
 from app.services.wording import GRAIN_NOUNS, humanize_column
 
@@ -185,14 +185,24 @@ def _remember(session_id: str, key: str, analysis: Analysis) -> None:
     )
 
 
-def get_analysis(session_id: str, request: ViewRequest | None = None) -> Analysis:
-    """Charts and insight cards for one view. Cached until the data or the context changes."""
-    request = request or ViewRequest()
-    key = request.cache_key()
-    cached = _cached(session_id, key)
-    if cached is not None:
-        return cached
+@dataclass
+class LoadedView:
+    """The rows and the measure for a request, before any chart is made."""
 
+    profile: dict
+    context: dict
+    full: pd.DataFrame  # every row
+    df: pd.DataFrame  # after filters and the date range
+    time: str | None
+    groups: list[str]
+    filters: list[Filter]
+    start: pd.Timestamp | None
+    end: pd.Timestamp | None
+    measure: Measure
+    notes: list[str]
+
+
+def load_view(session_id: str, request: ViewRequest) -> LoadedView:
     profile = get_profile(session_id)
     context = get_context(session_id).model_dump()
     full = load_typed_data(session_id)
@@ -226,6 +236,22 @@ def get_analysis(session_id: str, request: ViewRequest | None = None) -> Analysi
             f"{HOW_LABELS.get(request.how, request.how)} does not suit {choice.label}, "
             f"so {HOW_LABELS[measure.how].lower()} is used."
         )
+    return LoadedView(
+        profile, context, full, df, time, group_names, filters, start, end, measure, notes
+    )
+
+
+def get_analysis(session_id: str, request: ViewRequest | None = None) -> Analysis:
+    """Charts and insight cards for one view. Cached until the data or the context changes."""
+    request = request or ViewRequest()
+    key = request.cache_key()
+    cached = _cached(session_id, key)
+    if cached is not None:
+        return cached
+
+    v = load_view(session_id, request)
+    profile, context, full, df = v.profile, v.context, v.full, v.df
+    filters, start, end, measure, notes = v.filters, v.start, v.end, v.measure, v.notes
 
     controls = _controls(full, df, profile, context)
     grain = request.grain

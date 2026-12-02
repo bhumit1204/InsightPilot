@@ -114,6 +114,10 @@ def read_json(session_id: str, filename: str) -> dict | None:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def delete_file(session_id: str, filename: str) -> None:
+    (get_existing_session(session_id) / filename).unlink(missing_ok=True)
+
+
 def write_json(session_id: str, filename: str, data: dict) -> None:
     path = get_existing_session(session_id) / filename
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")

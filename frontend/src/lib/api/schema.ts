@@ -265,6 +265,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Dashboard
+         * @description The saved dashboard, or a starter one made from the analysis.
+         */
+        get: operations["read_dashboard_api_sessions__session_id__dashboard_get"];
+        /**
+         * Write Dashboard
+         * @description Save the dashboard (also used to load a layout file). Tiles about columns this file
+         *     does not have are left out, and `notes` says which.
+         */
+        put: operations["write_dashboard_api_sessions__session_id__dashboard_put"];
+        post?: never;
+        /**
+         * Reset Dashboard
+         * @description Throw the dashboard away and start again from the starter one.
+         */
+        delete: operations["reset_dashboard_api_sessions__session_id__dashboard_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/tiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render Tile
+         * @description Work out one tile: a chart or a number, with the dashboard's filters applied.
+         */
+        post: operations["render_tile_api_sessions__session_id__tiles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/samples": {
         parameters: {
             query?: never;
@@ -675,6 +724,26 @@ export interface components {
             date_max?: string | null;
             recommended: components["schemas"]["ViewState"];
         };
+        /**
+         * Dashboard
+         * @description A dashboard: tiles and the filters that apply to all of them. Also the layout file.
+         */
+        Dashboard: {
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version: 1;
+            /** Tiles */
+            tiles?: components["schemas"]["Tile"][];
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+            /** Filters */
+            filters?: string[];
+        };
         /** DataContext */
         DataContext: {
             /** Domain */
@@ -847,6 +916,21 @@ export interface components {
              */
             items: components["schemas"]["NewsItem"][];
         };
+        /** NumberTile */
+        NumberTile: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+            /** Change */
+            change?: string | null;
+            /**
+             * Direction
+             * @default neutral
+             * @enum {string}
+             */
+            direction: "up" | "down" | "neutral";
+        };
         /** PeriodOption */
         PeriodOption: {
             /** Key */
@@ -961,6 +1045,15 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
+        /** SavedDashboard */
+        SavedDashboard: {
+            dashboard: components["schemas"]["Dashboard"];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+        };
         /** SessionCreated */
         SessionCreated: {
             /** Session Id */
@@ -1005,6 +1098,74 @@ export interface components {
             /** Label */
             label: string;
             question: components["schemas"]["Question"];
+        };
+        /**
+         * Tile
+         * @description One tile: what to show, how, and where it sits on a 12-column grid.
+         */
+        Tile: {
+            /** Id */
+            id: string;
+            /** Title */
+            title?: string | null;
+            /** Measure */
+            measure?: string | null;
+            /** How */
+            how?: string | null;
+            /**
+             * Show
+             * @default line
+             * @enum {string}
+             */
+            show: "number" | "line" | "lines" | "bars" | "table";
+            /** By */
+            by?: string | null;
+            /** Split */
+            split?: string | null;
+            /** Grain */
+            grain?: string | null;
+            /**
+             * X
+             * @default 0
+             */
+            x: number;
+            /**
+             * Y
+             * @default 0
+             */
+            y: number;
+            /**
+             * W
+             * @default 6
+             */
+            w: number;
+            /**
+             * H
+             * @default 4
+             */
+            h: number;
+        };
+        /** TileRender */
+        TileRender: {
+            /** Title */
+            title: string;
+            chart?: components["schemas"]["ChartSpec"] | null;
+            number?: components["schemas"]["NumberTile"] | null;
+            /** Message */
+            message?: string | null;
+        };
+        /** TileRequest */
+        TileRequest: {
+            tile: components["schemas"]["Tile"];
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+            /**
+             * Filters
+             * @default []
+             */
+            filters: string[];
         };
         /** TimeGap */
         TimeGap: {
@@ -2056,6 +2217,282 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_dashboard_api_sessions__session_id__dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedDashboard"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_dashboard_api_sessions__session_id__dashboard_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Dashboard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedDashboard"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_dashboard_api_sessions__session_id__dashboard_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedDashboard"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    render_tile_api_sessions__session_id__tiles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TileRender"];
                 };
             };
             /** @description Bad Request */

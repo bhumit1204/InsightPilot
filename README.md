@@ -4,7 +4,7 @@
 
 InsightPilot is a data analyst assistant for small businesses and non-technical teams. Upload any CSV (sales, HR, expenses) and it profiles the data, builds charts, writes plain-language insights, answers your questions, and explains unusual jumps and dips using the data itself and news from that time.
 
-> **Status:** v1.2.0. Upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and puts it all in a PDF. No AI is involved yet; v2 adds it. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
+> **Status:** v1.3.0. Upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and puts it all in a PDF. No AI is involved yet; v2 adds it. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ---
 
@@ -57,7 +57,7 @@ InsightPilot is built in two versions.
 | Uploads deleted automatically after 24 hours | v1 | Done |
 | Clearer layout: Overview, Explore, Ask and Data tabs | v1.1 | Done |
 | Tap a chart point or bar for Why, News, Compare and Show only | v1.2 | Done |
-| Dashboard builder | v1.3 | Planned |
+| Dashboard builder | v1.3 | Done |
 | Report builder with an editable Word file | v1.4 | Planned |
 | Plain-English questions | v2 | Planned |
 | AI-written explanations with sources | v2 | Planned |
@@ -215,6 +215,8 @@ To run the API image locally: `docker build -t insightpilot-api .` then `docker 
 | GET | `/api/sessions/{session_id}/questions` | Ready-made questions that suit the data, and the periods questions can compare |
 | POST | `/api/sessions/{session_id}/ask` | Answer one question (`top`, `growth`, `compare`, `peak` or `why`) with a sentence, the reasons, a chart and follow-up questions |
 | GET | `/api/sessions/{session_id}/news?start=&end=&focus=` | Headlines from around an unusual stretch (cached per session) |
+| GET, PUT, DELETE | `/api/sessions/{session_id}/dashboard` | The dashboard (a starter one until saved); PUT saves it or loads a layout file, DELETE starts over |
+| POST | `/api/sessions/{session_id}/tiles` | Work out one tile (a number, line, lines per group, bars or table) with the dashboard's filters |
 | GET | `/api/sessions/{session_id}/report.pdf` | The current view as a PDF: findings, unusual days and charts (same parameters as `/analysis`) |
 | GET | `/api/sessions/{session_id}/analysis` | Up to 4 charts and 5 plain-language insights for one view. Optional: `measure`, `how`, `grain`, `start`, `end`, `group`, `filter=column=value` (repeatable). The response lists every sensible choice in `controls` (cached per view; rebuilt after a fix or a context change) |
 
@@ -380,6 +382,17 @@ Unusual stretches that look real (or unclear) have a **News from around then** b
 - **Cheap:** news is fetched only when someone asks, and cached per session, so the free daily quota lasts.
 - **Safe to fail:** without a key, or if a service is down, the page still works and says why there is no news. Set `NEWS_ENABLED=false` to never contact news services.
 
+### Dashboard
+
+The Dashboard tab starts with tiles made from the analysis: the headline number (this year against last), the number of records, the trend, the two most telling breakdowns, and the top groups over time.
+
+- **Add a tile** in three questions: what to show, how (one number, a line, lines per group, bars or a table; only the ways that suit the data are offered), and what to split by. A live preview shows the result.
+- **Drag** a tile by its title bar and **resize** it from its corner ([react-grid-layout](https://github.com/react-grid-layout/react-grid-layout)). On phones the tiles stack in one column.
+- **Filters for every tile:** dates and "only include". Tapping a bar in any tile adds it as a filter, so the whole dashboard narrows to it.
+- **Add this chart to the dashboard** from any chart's tap menu.
+- **Keep the layout:** the dashboard is deleted with the upload after 24 hours, so "Save layout file" downloads it as a small JSON file and "Load layout file" applies it to a new upload. Tiles about columns the new file does not have are left out, with a note.
+- **Print or save as PDF** prints just the dashboard.
+
 ### Session storage
 
 Each upload gets its own folder:
@@ -394,6 +407,7 @@ Each upload gets its own folder:
 | `type_overrides.json`, `cleaning_log.json` | Type choices and fixes, made automatically or by the user |
 | `analysis.json` | Charts and insights for the last 20 views, cleared whenever the data or context changes |
 | `news.json` | Headlines already found, so the same search is never repeated |
+| `dashboard.json` | The dashboard's tiles, layout and filters, once changed |
 
 A folder is deleted `SESSION_TTL_HOURS` (24) hours after the upload: on startup, every hour after that, and whenever an expired session is opened.
 
@@ -420,8 +434,8 @@ All errors use one format:
 | 10 | Report, deploy and v1 launch | v1 | Done |
 | 10.1 | Clearer layout (tabs, one job per page) | v1.1 | Done |
 | 10.2 | Click-on-chart actions | v1.2 | Done |
-| 10.3 | Dashboard builder | v1.3 | Next |
-| 10.4 | Report builder (PDF and Word) | v1.4 | |
+| 10.3 | Dashboard builder | v1.3 | Done |
+| 10.4 | Report builder (PDF and Word) | v1.4 | Next |
 | 11 | LLM adapter and context guess | v2 | |
 | 12 | Plain-English intent parser | v2 | |
 | 13 | LLM insights and news explanations | v2 | |

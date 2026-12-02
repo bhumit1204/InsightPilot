@@ -2,6 +2,16 @@
 
 All notable changes to InsightPilot. Versions follow the phases in the [roadmap](README.md#roadmap).
 
+## 1.3.0: Dashboard
+
+- **A Dashboard tab** that starts with tiles made from the analysis: the headline number against last year, the number of records, the trend, two breakdowns and the top groups over time.
+- **Add a tile in three questions** (what, how, split by) with a live preview. Only chart types that suit the data are offered: one number, a line, lines per group, bars or a table.
+- **Drag and resize** tiles; on phones they stack.
+- **Filters for every tile** (dates, "only include"), and tapping a bar filters the whole dashboard by it.
+- **"Add this chart to the dashboard"** in every chart's tap menu.
+- **Save layout file / Load layout file**, so a dashboard outlives the 24-hour delete and can be reused on a new upload of the same kind of file. **Start over** brings back the starter dashboard.
+- **Print or save as PDF** prints only the dashboard.
+
 ## 1.2.0: Tap a chart
 
 - **Tap any point or bar** (on Overview and Explore) for a small menu right there:
