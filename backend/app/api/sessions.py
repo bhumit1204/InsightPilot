@@ -5,6 +5,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status
 
+from app.core.ai_quota import ai_quota
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models.analysis import Analysis
@@ -32,12 +33,21 @@ from app.services import (
     interpret,
     news,
     questions,
-    report,
-    report_editor,
     storage,
 )
+from app.services.file_check import ACCEPTED
 from app.services.profile_service import get_profile
 from app.services.session_service import create_session_from_bytes
+from app.services.usability import get_readiness
+
+
+def _pdf():
+    """The PDF makers, loaded on first use: their chart and PDF libraries take about 70 MB,
+    which a small server should not hold until someone asks for a report."""
+    from app.services import report, report_editor
+
+    return report, report_editor
+
 
 # Every route can fail with the shared error format; listing it gives the frontend its type.
 ERRORS = {
@@ -45,22 +55,29 @@ ERRORS = {
     404: {"model": ErrorResponse},
     413: {"model": ErrorResponse},
     415: {"model": ErrorResponse},
+    422: {"model": ErrorResponse},
+    429: {"model": ErrorResponse},
 }
 
 router = APIRouter(prefix="/sessions", tags=["sessions"], responses=ERRORS)
 
 
 def read_upload(file: UploadFile) -> bytes:
-    filename = file.filename or ""
-    if not filename.lower().endswith(".csv"):
-        raise AppError("UNSUPPORTED_FILE", "Please upload a .csv file.", 415)
+    filename = (file.filename or "").lower()
+    if not filename.endswith(ACCEPTED):
+        if filename.endswith(".xls"):
+            message = "Old Excel (.xls) files can't be read. In Excel, use Save As → .xlsx or .csv."
+        else:
+            message = "Please upload a .csv or .xlsx file."
+        raise AppError("UNSUPPORTED_FILE", message, 415)
 
     limit = get_settings().max_upload_bytes
     raw = file.file.read(limit + 1)  # read one byte past the limit to detect oversize files
     if len(raw) > limit:
         raise AppError(
             "FILE_TOO_LARGE",
-            f"The file is larger than {get_settings().max_upload_mb} MB.",
+            f"The file is larger than {get_settings().max_upload_mb} MB. Zipping it as .csv.gz "
+            "makes it much smaller.",
             413,
         )
     return raw
@@ -79,7 +96,10 @@ def read_session(session_id: str) -> SessionInfo:
     metadata = storage.read_json(session_id, "metadata.json")
     if metadata is None:
         raise AppError("SESSION_NOT_FOUND", "Session not found or expired.", 404)
-    return SessionInfo(**metadata)
+    known = set(SessionInfo.model_fields)
+    info = SessionInfo(**{k: v for k, v in metadata.items() if k in known})
+    info.readiness = get_readiness(session_id)
+    return info
 
 
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -169,7 +189,9 @@ def write_focus(session_id: str, body: Focus) -> FocusState:
     return focus.save_focus(session_id, body)
 
 
-@router.post("/{session_id}/interpret", response_model=Interpretation)
+@router.post(
+    "/{session_id}/interpret", response_model=Interpretation, dependencies=[Depends(ai_quota)]
+)
 def interpret_request(session_id: str, body: InterpretRequest) -> Interpretation:
     """Understand a request in plain words with AI and answer it with the app's own code.
 
@@ -179,7 +201,7 @@ def interpret_request(session_id: str, body: InterpretRequest) -> Interpretation
     return interpret.interpret(session_id, body.text)
 
 
-@router.post("/{session_id}/explain", response_model=Explanation)
+@router.post("/{session_id}/explain", response_model=Explanation, dependencies=[Depends(ai_quota)])
 def explain_facts(session_id: str, body: ExplainRequest) -> Explanation:
     """Put facts the app found into plain words with AI, only when the user asks.
 
@@ -190,7 +212,9 @@ def explain_facts(session_id: str, body: ExplainRequest) -> Explanation:
     return explain.explain(session_id, body)
 
 
-@router.post("/{session_id}/news/related", response_model=RelatedNews)
+@router.post(
+    "/{session_id}/news/related", response_model=RelatedNews, dependencies=[Depends(ai_quota)]
+)
 def related_news(session_id: str, body: RelatedRequest) -> RelatedNews:
     """Which headlines might be connected to a change (possible context, never a cause)."""
     storage.get_existing_session(session_id)
@@ -238,6 +262,7 @@ def download_report(
 ) -> Response:
     """A PDF of the current view: findings, unusual days and charts. Same parameters as
     /analysis, so the PDF matches what is on screen."""
+    report, _ = _pdf()
     pdf, filename = report.build_report(session_id, request)
     return Response(
         content=pdf,
@@ -274,20 +299,20 @@ def render_tile(session_id: str, body: TileRequest) -> TileRender:
 @router.get("/{session_id}/report-document", response_model=ReportDocument)
 def read_report_document(session_id: str) -> ReportDocument:
     """The report being edited, or a starter one written from the analysis."""
-    return report_editor.get_document(session_id)
+    return _pdf()[1].get_document(session_id)
 
 
 @router.put("/{session_id}/report-document", response_model=ReportDocument)
 def write_report_document(session_id: str, body: ReportDocument) -> ReportDocument:
     """Save the report as it is in the editor."""
     storage.get_existing_session(session_id)
-    return report_editor.save_document(session_id, body)
+    return _pdf()[1].save_document(session_id, body)
 
 
 @router.delete("/{session_id}/report-document", response_model=ReportDocument)
 def reset_report_document(session_id: str) -> ReportDocument:
     """Throw the edits away and start again from the starter report."""
-    return report_editor.reset_document(session_id)
+    return _pdf()[1].reset_document(session_id)
 
 
 @router.post(
@@ -298,7 +323,7 @@ def reset_report_document(session_id: str) -> ReportDocument:
 def report_document_pdf(session_id: str, body: ReportDocument) -> Response:
     """The report exactly as it is in the editor (saved or not), as a PDF."""
     storage.get_existing_session(session_id)
-    pdf, filename = report_editor.to_pdf(session_id, body)
+    pdf, filename = _pdf()[1].to_pdf(session_id, body)
     return Response(
         content=pdf,
         media_type="application/pdf",

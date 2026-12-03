@@ -6,6 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     MPLCONFIGDIR=/app/.matplotlib \
     ENVIRONMENT=production \
+    MALLOC_ARENA_MAX=2 \
     STORAGE_DIR=/data/sessions
 
 WORKDIR /app/backend

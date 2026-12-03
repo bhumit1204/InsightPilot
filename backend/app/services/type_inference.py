@@ -7,9 +7,11 @@ at least 95% of its non-empty values actually parse that way.
 import re
 from dataclasses import asdict, dataclass, field
 
+import numpy as np
 import pandas as pd
 
 PARSE_THRESHOLD = 0.95
+NUMERIC_SAMPLE = 500
 DATE_SAMPLE_SIZE = 2000
 
 YEAR_NAME_PATTERN = re.compile(
@@ -72,6 +74,13 @@ def parse_numeric(series: pd.Series) -> tuple[pd.Series, float, dict]:
     if pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series):
         return series, 1.0, {}
 
+    # Text that is clearly not numbers (names, notes) is not cleaned row by row: on big files
+    # that work is most of the memory used while reading.
+    head = series.dropna().head(NUMERIC_SAMPLE).astype("string").str.strip()
+    head = head[head != ""]
+    if len(head) and float(head.str.contains(r"\d", regex=True).mean()) < 0.5:
+        return pd.Series(np.nan, index=series.index), 0.0, {}
+
     text = series.astype("string").str.strip()
     has_currency = bool(text.str.contains(CURRENCY_PATTERN, na=False).any())
     has_percent = bool(text.str.endswith("%", na=False).any())
@@ -102,11 +111,11 @@ def parse_numeric(series: pd.Series) -> tuple[pd.Series, float, dict]:
 
 def parse_datetime(series: pd.Series) -> tuple[pd.Series, float, dict]:
     """Find the date format that parses the most values, then parse the whole column with it."""
-    text = _non_empty_text(series)
-    if text.empty or text.str.fullmatch(r"-?\d+(\.\d+)?").all():
+    sample = _non_empty_text(series.dropna().head(DATE_SAMPLE_SIZE * 2)).head(DATE_SAMPLE_SIZE)
+    if sample.empty or sample.str.fullmatch(r"-?\d+(\.\d+)?").all():
         return series, 0.0, {}  # plain numbers are not dates
-
-    sample = text.head(DATE_SAMPLE_SIZE)
+    if float(sample.str.contains(r"\d", regex=True).mean()) < 0.5:
+        return series, 0.0, {}  # words, not dates: no need to read every row
     best_format, best_ratio = None, 0.0
     for fmt in DATE_FORMATS:
         ratio = float(pd.to_datetime(sample, format=fmt, errors="coerce").notna().mean())
@@ -138,7 +147,8 @@ def parse_datetime(series: pd.Series) -> tuple[pd.Series, float, dict]:
         # Ambiguous if no value proves the order (a day above 12 would).
         details["dayfirst_ambiguous"] = bool((parsed.dt.day <= 12).all())
 
-    ratio = float(parsed.notna().sum() / len(text))
+    non_empty = int((full_text.fillna("") != "").sum())
+    ratio = float(parsed.notna().sum() / non_empty) if non_empty else 0.0
     return parsed, ratio, details
 
 

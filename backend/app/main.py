@@ -3,6 +3,7 @@ import logging
 import time
 from contextlib import asynccontextmanager
 
+import anyio.to_thread
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -11,6 +12,7 @@ from app.api import health, samples, sessions
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import setup_logging
+from app.core.memory import give_back
 from app.services import storage
 
 settings = get_settings()
@@ -31,6 +33,10 @@ async def delete_old_uploads() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if settings.worker_threads:
+        # Fewer requests worked on at once: on a small server two big files at the same
+        # time are what runs out of memory. Others wait their turn instead.
+        anyio.to_thread.current_default_thread_limiter().total_tokens = settings.worker_threads
     task = asyncio.create_task(delete_old_uploads())
     yield
     task.cancel()
@@ -55,6 +61,8 @@ register_exception_handlers(app)
 async def log_requests(request: Request, call_next):
     start = time.perf_counter()
     response = await call_next(request)
+    if settings.trim_memory:
+        give_back(request.url.path)
     duration_ms = (time.perf_counter() - start) * 1000
     logger.info(
         "%s %s -> %s (%.0f ms)", request.method, request.url.path, response.status_code, duration_ms

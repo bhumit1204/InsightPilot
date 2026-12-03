@@ -61,9 +61,29 @@ export type ViewParams = {
   filter?: string[]; // "region=South"
 };
 
-/** Must match MAX_UPLOAD_MB on the backend; checked here first so people wait less. */
-export const MAX_UPLOAD_MB =
-  Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB ?? 50) || 50;
+/** Used only until the server says its own limit (from /api/health). */
+export const DEFAULT_MAX_UPLOAD_MB = 50;
+
+/** CSV files above this size are gzipped in the browser before sending. */
+const PACK_FROM_BYTES = 512 * 1024;
+
+/**
+ * A CSV packed with gzip, so a 30 MB file uploads as a few MB. The server unpacks it.
+ * Browsers without CompressionStream send the file as it is.
+ */
+export async function packForUpload(file: File): Promise<{ body: Blob; name: string }> {
+  const plainCsv = file.name.toLowerCase().endsWith(".csv");
+  if (!plainCsv || file.size < PACK_FROM_BYTES || typeof CompressionStream === "undefined") {
+    return { body: file, name: file.name };
+  }
+  try {
+    const packed = file.stream().pipeThrough(new CompressionStream("gzip"));
+    const body = await new Response(packed).blob();
+    return { body, name: `${file.name}.gz` };
+  } catch {
+    return { body: file, name: file.name };
+  }
+}
 
 export const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
@@ -140,11 +160,12 @@ export async function unwrap<T>(request: Promise<FetchResult<T>>): Promise<T> {
  * Upload a CSV with progress updates (fetch cannot report upload progress, XHR can).
  * `onProgress` receives a number from 0 to 1.
  */
-export function uploadCsv(
+export async function uploadCsv(
   file: File,
   onProgress?: (fraction: number) => void,
   signal?: AbortSignal,
 ): Promise<SessionCreated> {
+  const { body, name } = await packForUpload(file);
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `${API_URL}/api/sessions`);
@@ -167,7 +188,7 @@ export function uploadCsv(
     signal?.addEventListener("abort", () => xhr.abort(), { once: true });
 
     const form = new FormData();
-    form.append("file", file);
+    form.append("file", body, name);
     xhr.send(form);
   });
 }

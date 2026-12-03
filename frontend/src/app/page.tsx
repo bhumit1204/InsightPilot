@@ -10,7 +10,7 @@ export default function Home() {
             See what is in your data, what changed, and why.
           </h1>
           <p className="max-w-2xl text-lg text-ink-muted">
-            Upload a CSV of sales, expenses or staff records. InsightPilot reads it, tidies it up
+            Upload a CSV or Excel file of sales, expenses or staff records. InsightPilot reads it, tidies it up
             and tells you what it holds in plain words. No setup, no formulas.
           </p>
         </div>

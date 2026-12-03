@@ -11,6 +11,7 @@ import { storyTitle } from "@/components/session/data-story";
 import { ReadingProgress } from "@/components/session/reading-progress";
 import { SessionTabs } from "@/components/session/session-tabs";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ApiError } from "@/lib/api/client";
 import { useDataContext, useProfile, useSessionInfo } from "@/lib/api/hooks";
 
 /** Below this, the guess about what the data is about is shown as a question instead. */
@@ -32,7 +33,9 @@ export function SessionShell({ sessionId, children }: { sessionId: string; child
       <div className="flex flex-col gap-4">
         <h1 className="text-3xl font-bold tracking-tight">This analysis could not be opened</h1>
         <p role="alert" className="text-ink-muted">
-          {error.message}
+          {error instanceof ApiError && error.code === "SESSION_NOT_FOUND"
+            ? "Uploads are kept for 24 hours, and on the free server they are also cleared when it restarts after a quiet spell. Upload the file again to carry on."
+            : error.message}
         </p>
         <Link href="/" className={buttonVariants({ className: "self-start" })}>
           Upload a file

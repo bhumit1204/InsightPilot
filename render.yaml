@@ -15,13 +15,26 @@ services:
       # Free key from https://open-platform.theguardian.com/access/ (optional).
       - key: GUARDIAN_API_KEY
         sync: false
-      # The free plan has 512 MB of memory: keep uploads small.
       # AI for requests in plain words (optional): https://openrouter.ai/keys
       - key: OPENROUTER_API_KEY
         sync: false
       - key: LLM_MODEL
         value: google/gemma-4-31b-it:free,nvidia/nemotron-3-ultra-550b-a55b:free
+      # The free plan has 512 MB of memory. Measured (v2.2): a 250,000-row, 12-column file
+      # peaks near 400 MB while it is read. Limits are set by rows and cells, which is what
+      # memory depends on; files can be sent gzipped (the browser does it), so 30 MB of CSV
+      # usually uploads as 5-6 MB.
       - key: MAX_UPLOAD_MB
+        value: "30"
+      - key: MAX_ROWS
+        value: "250000"
+      - key: MAX_CELLS
+        value: "3000000"
+      - key: MAX_EXCEL_MB
+        value: "5"
+      - key: AI_REQUESTS_PER_HOUR
         value: "20"
+      - key: WORKER_THREADS
+        value: "2"
       - key: SESSION_TTL_HOURS
         value: "24"
