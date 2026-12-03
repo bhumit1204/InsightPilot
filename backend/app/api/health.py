@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
 from app import __version__
 from app.core.config import get_settings
@@ -21,3 +21,9 @@ def health() -> HealthStatus:
         max_excel_mb=settings.max_excel_mb,
         accepted=list(ACCEPTED),
     )
+
+
+# Uptime checkers (UptimeRobot's free plan, for one) ask with HEAD, which wants no body.
+@router.head("/health", include_in_schema=False)
+def health_head() -> Response:
+    return Response(status_code=200)
