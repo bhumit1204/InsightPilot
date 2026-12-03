@@ -18,6 +18,7 @@ import {
   type Question,
   type ReportDocument,
   type Dashboard,
+  type ExplainRequest,
   type SavedDashboard,
   type Tile,
   unwrap,
@@ -209,7 +210,8 @@ export function useResetDashboard(sessionId: string) {
 export function useFocus(sessionId: string) {
   return useQuery({
     queryKey: queryKeys.focus(sessionId),
-    queryFn: () => unwrap(api.GET("/api/sessions/{session_id}/focus", path(sessionId))),
+    queryFn: () =>
+      unwrap(api.GET("/api/sessions/{session_id}/focus", path(sessionId))),
   });
 }
 
@@ -218,7 +220,12 @@ export function useSaveFocus(sessionId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (focus: Focus) =>
-      unwrap(api.PUT("/api/sessions/{session_id}/focus", { ...path(sessionId), body: focus })),
+      unwrap(
+        api.PUT("/api/sessions/{session_id}/focus", {
+          ...path(sessionId),
+          body: focus,
+        }),
+      ),
     onSuccess: async (state) => {
       client.setQueryData(queryKeys.focus(sessionId), state);
       await Promise.all(
@@ -241,8 +248,49 @@ export function useInterpret(sessionId: string) {
   return useMutation({
     mutationFn: (text: string) =>
       unwrap(
-        api.POST("/api/sessions/{session_id}/interpret", { ...path(sessionId), body: { text } }),
+        api.POST("/api/sessions/{session_id}/interpret", {
+          ...path(sessionId),
+          body: { text },
+        }),
       ),
+  });
+}
+
+/** Plain words for facts the app found. Sent only when the user presses "Explain this". */
+export function useExplain(sessionId: string) {
+  return useMutation({
+    mutationFn: (facts: ExplainRequest) =>
+      unwrap(
+        api.POST("/api/sessions/{session_id}/explain", {
+          ...path(sessionId),
+          body: facts,
+        }),
+      ),
+  });
+}
+
+/** Which headlines might be connected to a change. */
+export function useRelatedNews(sessionId: string) {
+  return useMutation({
+    mutationFn: (body: {
+      about: string;
+      headlines: { title: string; snippet?: string | null }[];
+    }) =>
+      unwrap(
+        api.POST("/api/sessions/{session_id}/news/related", {
+          ...path(sessionId),
+          body,
+        }),
+      ),
+  });
+}
+
+/** The next few months as a range. Kept with the analysis, so a new focus refreshes it. */
+export function useForecast(sessionId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.analysis(sessionId), "forecast"] as const,
+    queryFn: () =>
+      unwrap(api.GET("/api/sessions/{session_id}/forecast", path(sessionId))),
   });
 }
 

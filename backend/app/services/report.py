@@ -125,8 +125,13 @@ def chart_png(spec: ChartSpec, width_mm: float = 174) -> bytes:
         x = range(len(spec.categories))
         for index, series in enumerate(spec.series):
             color = OTHER if series.other else SERIES[index % len(SERIES)]
+            style = {"linewidth": 1.6}
+            if spec.id == "forecast" and index:  # likely path dashed, the range dotted
+                color = SERIES[0] if index == 1 else MUTED
+                style = {"linewidth": 1.6, "linestyle": "--"} if index == 1 else {
+                    "linewidth": 1, "linestyle": ":"}  # fmt: skip
             values = [float("nan") if v is None else v for v in series.values]
-            ax.plot(x, values, color=color, linewidth=1.6, label=series.name)
+            ax.plot(x, values, color=color, label=series.name, **style)
         for mark in spec.marks:  # unusual periods, circled as on the page
             if mark.category in spec.categories:
                 i = spec.categories.index(mark.category)

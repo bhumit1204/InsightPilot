@@ -229,6 +229,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explain Facts
+         * @description Put facts the app found into plain words with AI, only when the user asks.
+         *
+         *     Names from the data are hidden as [A], [B]... before sending; `sent` shows exactly what
+         *     went. Every number in the AI's text is checked against the numbers sent.
+         */
+        post: operations["explain_facts_api_sessions__session_id__explain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/news/related": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Related News
+         * @description Which headlines might be connected to a change (possible context, never a cause).
+         */
+        post: operations["related_news_api_sessions__session_id__news_related_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Forecast
+         * @description What the next few months may look like, as a range, from the data's own trend and
+         *     seasons. Plain maths, no AI; says so when the data is too short or too uneven.
+         */
+        get: operations["read_forecast_api_sessions__session_id__forecast_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/questions": {
         parameters: {
             query?: never;
@@ -894,6 +958,34 @@ export interface components {
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
         };
+        /**
+         * ExplainRequest
+         * @description Facts the app already shows (an answer, an unusual day), to put in plain words.
+         */
+        ExplainRequest: {
+            /** Title */
+            title: string;
+            /** Lines */
+            lines?: string[];
+        };
+        /** Explanation */
+        Explanation: {
+            /** Text */
+            text: string;
+            /** Next Step */
+            next_step?: string | null;
+            /** Checked */
+            checked: boolean;
+            /** Sent */
+            sent: string;
+            /**
+             * Hidden
+             * @default 0
+             */
+            hidden: number;
+            /** Note */
+            note?: string | null;
+        };
         /** Filter */
         Filter: {
             /** Column */
@@ -937,6 +1029,30 @@ export interface components {
             /** Sentence */
             sentence?: string | null;
         };
+        /**
+         * Forecast
+         * @description What the next few periods may look like, as a range. Plain maths, no AI.
+         *
+         *     reliability: "good" (past tests were close), "rough" (use as a hint), "none" (the data
+         *     is too short or too uneven; `message` says why and there is no chart).
+         */
+        Forecast: {
+            /**
+             * Reliability
+             * @enum {string}
+             */
+            reliability: "good" | "rough" | "none";
+            /** Headline */
+            headline: string;
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Points
+             * @default []
+             */
+            points: string[];
+            chart?: components["schemas"]["ChartSpec"] | null;
+        };
         /** GrainOption */
         GrainOption: {
             /** Grain */
@@ -961,6 +1077,13 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Headline */
+        Headline: {
+            /** Title */
+            title: string;
+            /** Snippet */
+            snippet?: string | null;
         };
         /** HealthStatus */
         HealthStatus: {
@@ -1210,6 +1333,27 @@ export interface components {
             periods: components["schemas"]["PeriodOption"][];
             /** Period Noun */
             period_noun?: string | null;
+        };
+        /** RelatedHeadline */
+        RelatedHeadline: {
+            /** Index */
+            index: number;
+            /** Reason */
+            reason: string;
+        };
+        /** RelatedNews */
+        RelatedNews: {
+            /** Related */
+            related: components["schemas"]["RelatedHeadline"][];
+            /** Sent */
+            sent: string;
+        };
+        /** RelatedRequest */
+        RelatedRequest: {
+            /** About */
+            about: string;
+            /** Headlines */
+            headlines: components["schemas"]["Headline"][];
         };
         /**
          * ReportCover
@@ -2405,6 +2549,223 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Interpretation"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explain_facts_api_sessions__session_id__explain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplainRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Explanation"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    related_news_api_sessions__session_id__news_related_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelatedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedNews"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_forecast_api_sessions__session_id__forecast_get: {
+        parameters: {
+            query?: {
+                measure?: string | null;
+                how?: string | null;
+                grain?: string | null;
+                start?: string | null;
+                end?: string | null;
+                group?: string | null;
+                filter?: string[];
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forecast"];
                 };
             };
             /** @description Bad Request */

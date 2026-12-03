@@ -4,7 +4,7 @@
 
 InsightPilot is a data analyst assistant for small businesses and non-technical teams. Upload any CSV (sales, HR, expenses) and it profiles the data, builds charts, writes plain-language insights, answers your questions, and explains unusual jumps and dips using the data itself and news from that time.
 
-> **Status:** v2.0.1. Upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and lets you write a report from it in a simple editor and download it as a PDF. Right after upload you choose: let the app pick what stands out, or say what you need, by picking or in your own words. Since v2.0, AI reads requests in plain words; it never sees your rows and never calculates anything. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
+> **Status:** v2.1.0 (complete). Upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and lets you write a report from it in a simple editor and download it as a PDF. Right after upload you choose: let the app pick what stands out, or say what you need, by picking or in your own words. AI reads requests in plain words, explains findings on request with names hidden, and points out headlines that may be related; it never sees your rows and never calculates anything. A "What's next" forecast shows the coming months as a tested range. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ---
 
@@ -61,8 +61,10 @@ InsightPilot is built in two versions.
 | Report builder: a simple editor that downloads as PDF | v1.4 | Done |
 | Choose what to see after upload (recommended, picks, or your own words) | v2.0 | Done |
 | Plain-English requests: custom cards and questions | v2.0 | Done |
-| AI-written explanations with sources | v2 | Planned |
-| Market radar: forecast plus news signals | v2 | Planned |
+| Explanations in plain words, names hidden, numbers checked | v2.1 | Done |
+| Which headlines may be related to a change | v2.1 | Done |
+| What's next: forecast as a tested range, plus latest news | v2.1 | Done |
+| Evaluation set and accuracy script for the AI | v2.1 | Done |
 
 ## Tech stack
 
@@ -219,6 +221,9 @@ To run the API image locally: `docker build -t insightpilot-api .` then `docker 
 | GET, PUT, DELETE | `/api/sessions/{session_id}/dashboard` | The dashboard (a starter one until saved); PUT saves it or loads a layout file, DELETE starts over |
 | GET, PUT | `/api/sessions/{session_id}/focus` | What the user chose after upload (`unset`, `recommended` or `custom` with a measure, method, dates, group and filters); `custom` becomes the default view |
 | POST | `/api/sessions/{session_id}/interpret` | A request in plain words (`{"text": …}`), understood by AI and answered by the app: a custom card with its result, a question with its answer, a question back, or "cannot do that yet". 503 `AI_UNAVAILABLE` without a key |
+| POST | `/api/sessions/{session_id}/explain` | Facts in plain words (`{"title", "lines"}`), names hidden; returns the text, `checked`, and exactly what was `sent` |
+| POST | `/api/sessions/{session_id}/news/related` | Which of the given headlines may relate to a change (at most three, with reasons) |
+| GET | `/api/sessions/{session_id}/forecast` | The next periods as a likely total and range, tested on the past (same view parameters as `/analysis`) |
 | POST | `/api/sessions/{session_id}/tiles` | Work out one tile (a number, line, lines per group, bars or table) with the dashboard's filters |
 | GET, PUT, DELETE | `/api/sessions/{session_id}/report-document` | The report being written (a starter one until saved): a cover and the editor's document. DELETE starts over |
 | POST | `/api/sessions/{session_id}/report-document/pdf` | The report sent in the body, as a PDF |
@@ -427,7 +432,36 @@ How it works, and what the AI sees:
 4. The result is computed with the same code as the rest of the app, and shown with "Understood as: …", so a misreading is easy to spot and fix.
 5. Requests the app cannot do (a forecast, a calculation between two columns) get a short "cannot do that yet".
 
-Settings (`backend/.env`): `OPENROUTER_API_KEY`, `LLM_MODEL` (any OpenRouter model with tool calling, e.g. `nvidia/nemotron-3.5-lightning:free`), optional `LLM_URL` (any OpenAI-compatible chat endpoint) and `LLM_TIMEOUT_SECONDS`. Without a key everything else works and the boxes say AI is not set up. Free models are rate-limited, and some free endpoints may log prompts under their provider's terms: that is the sentence and column names, never your data.
+Settings (`backend/.env`): `OPENROUTER_API_KEY`, `LLM_MODEL` (any OpenRouter model with tool calling; several comma-separated are tried in turn, e.g. `google/gemma-4-31b-it:free,nvidia/nemotron-3-ultra-550b-a55b:free`), optional `LLM_URL` (any OpenAI-compatible chat endpoint) and `LLM_TIMEOUT_SECONDS`. Without a key everything else works and the boxes say AI is not set up. Free models are rate-limited, and some free endpoints may log prompts under their provider's terms: that is the sentence and column names, never your data.
+
+### Explanations and related news (v2.1)
+
+**Explain this in plain words** sits under every answer and every unusual day. Nothing is sent until it is pressed. Then:
+
+1. The app's own sentences for that finding are taken (the headline, the detail, the reasons).
+2. Every name from the data (products, branches, regions, departments, people) is swapped for a placeholder: "Electronics" becomes `[A]`. Numbers, dates and column names stay, because without them there is nothing to explain. The file name and rows are never sent.
+3. The AI writes two or three plain sentences and one next step, keeping the placeholders.
+4. The server puts the real names back and **checks every number** in the text against the numbers that were sent. If one is not there, the AI's text is thrown away and the app's own sentence is shown, with a note.
+5. "What was sent" shows the exact text, placeholders included.
+
+**Which of these might be related?** in the news panel sends the public headlines and one line about the change (names hidden), and marks at most three headlines that may be connected, each with a short reason. They are labelled as a possibility, not proof.
+
+### What's next (v2.1)
+
+The Overview shows the next six months (or eight weeks) as a likely total and a range, for the current focus. The method is plain maths, no AI: seasons learned from whole years, a straight trend through the last few years, and a range from how far the past wobbled around it (about 8 in 10 outcomes fall inside). It is tested by hiding the last six months, forecasting them and scoring the miss: close (under 10% off), a rough hint (under 25%), or not shown (too uneven, or under a year of months). It can be added to the report. "Latest news" opens headlines from the last week about the data's topic.
+
+### Checking the AI
+
+`backend/evals/ai_cases.json` holds 40 plain-English requests for the three samples, each with what it should become. The tests check that the ideal reply for each is accepted and computed correctly. To score the real model in your `.env`:
+
+```bash
+cd backend
+python -m scripts.eval_ai            # all cases, a pause between requests for free models
+python -m scripts.eval_ai --only salary
+python -m scripts.eval_ai --start 20  # carry on after the daily limit
+```
+
+OpenRouter's free models allow 20 requests a minute and 50 a day (1,000 a day once $10 of credits has ever been bought). One run of the evaluation uses about 40.
 
 ### Session storage
 
@@ -476,9 +510,9 @@ All errors use one format:
 | 10.4 | Report builder (simple editor, PDF) | v1.4 | Done |
 | 11 | LLM adapter (OpenRouter, function calling) | v2.0 | Done |
 | 12 | Your focus after upload, and plain-English requests | v2.0 | Done |
-| 13 | LLM insights and news explanations | v2 | |
-| 14 | Market radar | v2 | |
-| 15 | Evaluation and v2 launch | v2 | |
+| 13 | Explanations and related headlines | v2.1 | Done |
+| 14 | What's next (forecast and latest news) | v2.1 | Done |
+| 15 | Evaluation and final launch | v2.1 | Done |
 
 ## Design principles
 

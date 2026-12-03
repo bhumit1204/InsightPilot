@@ -36,7 +36,10 @@ class FakeAI:
     def handle(self, request: httpx.Request) -> httpx.Response:
         self.sent.append(json.loads(request.content))
         if self.status != 200:
-            return httpx.Response(self.status, json={"error": "nope"})
+            # A long wait asked for: the app gives up at once instead of sleeping in tests.
+            return httpx.Response(
+                self.status, json={"error": "nope"}, headers={"Retry-After": "60"}
+            )
         if self.replies:
             return httpx.Response(200, json={"choices": [{"message": self.replies.pop(0)}]})
         if self.text is not None:
@@ -226,3 +229,94 @@ def test_untidy_replies_are_still_read(monkeypatch):
     FakeAI(monkeypatch, replies=[empty, {"role": "assistant", "content": "no idea"}])
     response = client.post(f"/api/sessions/{session_id}/interpret", json={"text": "hm"})
     assert response.status_code == 503 and "could not be understood" in response.text
+
+
+def test_everyday_words_and_untidy_fields(monkeypatch):
+    values = {"gender": ["Male", "Female"], "status": ["Active", "Exited"]}
+    assert interpret._match_value("women", None, values)[0] == ("gender", "Female")
+    assert interpret._match_value("people who left", None, values)[0] is None  # a phrase
+    assert interpret._match_value("left", None, values)[0] == ("status", "Exited")
+
+    # Fields under other names, filters as a dict, a word for the method.
+    FakeAI(monkeypatch, {"kind": "card", "metric": "annual_salary_inr", "aggregation": "average",
+                         "filter": {"gender": "women", "department": "sales"}})  # fmt: skip
+    session_id = start("hr_employees")
+    result = ask(session_id, "average salary of women in sales")
+    assert result["kind"] == "card", result
+    assert sorted(result["filters"]) == ["department=Sales", "gender=Female"]
+    assert result["tile"]["how"] == "mean"
+
+    # A value that is not there, in a column with few values: those values are offered.
+    FakeAI(monkeypatch, {"action": "card", "filters": [{"column": "status", "value": "on leave"}]})
+    result = ask(session_id, "salary of people on leave")
+    assert result["kind"] == "clarify" and set(result["choices"]) == {"Active", "Exited"}
+
+
+def test_several_models_fall_back(monkeypatch):
+    ai = FakeAI(monkeypatch, {"action": "card", "show": "number"})
+    monkeypatch.setattr(get_settings(), "llm_model", "a/one:free, b/two:free")
+    ask(start("hr_employees"), "salary")
+    assert ai.sent[0]["model"] == "a/one:free"
+    assert ai.sent[0]["models"] == ["a/one:free", "b/two:free"]
+
+
+def test_dates_written_in_the_request():
+    assert interpret.dates_in("smartphone revenue from 1 nov to 1 dec 2025", 2025) == (
+        "2025-11-01", "2025-12-01")  # fmt: skip
+    assert interpret.dates_in("sales on 13th Jan", 2024) == ("2024-01-13", "2024-01-13")
+    assert interpret.dates_in("units in 2024", None) == ("2024-01-01", "2024-12-31")
+    assert interpret.dates_in("2025-03-01 to 2025-03-31", None) == ("2025-03-01", "2025-03-31")
+    assert interpret.dates_in("total revenue", 2025) == (None, None)
+
+
+def test_free_limits(monkeypatch):
+    session_id = start("hr_employees")
+    FakeAI(monkeypatch)
+    daily = httpx.MockTransport(lambda r: httpx.Response(
+        429, json={"error": {"message": "Rate limit exceeded: free-models-per-day"}}))  # fmt: skip
+    monkeypatch.setattr(llm, "TRANSPORT", daily)
+    response = client.post(f"/api/sessions/{session_id}/interpret", json={"text": "salary"})
+    assert response.status_code == 429 and "used up" in response.json()["error"]["message"]
+
+    calls = []
+
+    def minute(request):  # busy once, then fine
+        calls.append(1)
+        if len(calls) == 1:
+            return httpx.Response(429, headers={"retry-after": "0"}, json={"error": "busy"})
+        call = {
+            "function": {
+                "name": "make_request",
+                "arguments": json.dumps({"action": "card", "show": "number"}),
+            }
+        }
+        return httpx.Response(200, json={"choices": [{"message": {"tool_calls": [call]}}]})
+
+    monkeypatch.setattr(llm, "TRANSPORT", httpx.MockTransport(minute))
+    assert ask(session_id, "salary")["kind"] == "card" and len(calls) == 2
+
+
+def test_thinking_is_turned_off_or_kept_small(monkeypatch):
+    ai = FakeAI(monkeypatch, {"action": "card", "show": "number"})
+    session_id = start("hr_employees")
+    ask(session_id, "salary")
+    assert ai.sent[0]["reasoning"] == {"effort": "none"} and ai.sent[0]["max_tokens"] <= 1500
+
+    # A model that cannot stop thinking says so; it is asked for the minimum from then on.
+    good = {"role": "assistant", "content": json.dumps({"action": "card", "show": "number"})}
+    calls: list[dict] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        calls.append(body)
+        if body["reasoning"]["effort"] == "none":
+            return httpx.Response(400, json={"error": {"message": "Reasoning is mandatory"}})
+        return httpx.Response(200, json={"choices": [{"message": good}]})
+
+    monkeypatch.setattr(llm, "TRANSPORT", httpx.MockTransport(handle))
+    monkeypatch.setattr(get_settings(), "llm_model", "x/thinker:free")
+    monkeypatch.setattr(llm, "_MUST_THINK", set())
+    assert ask(session_id, "salary")["kind"] == "card"
+    assert [c["reasoning"]["effort"] for c in calls] == ["none", "minimal"]
+    ask(session_id, "salary")
+    assert calls[-1]["reasoning"]["effort"] == "minimal" and len(calls) == 3
