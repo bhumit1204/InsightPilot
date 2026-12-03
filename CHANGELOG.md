@@ -2,12 +2,16 @@
 
 All notable changes to InsightPilot. Versions follow the phases in the [roadmap](README.md#roadmap).
 
-## 2.0.1: Why was one day low?
+## 2.1.0: Complete
 
-- **A new question: "Why was one day high or low?"** Compares a day (or a few days) with the days before it, or with a stretch you name ("than 1–12 Jan"). It shows the gap, which groups made it, the same weekday in that stretch, any public holiday that day, and a daily chart with the day circled. It's in the question builder and can be asked in your own words.
-- **"News from around …" under answers** about a day, a change or a comparison opens the headlines in the side panel.
-- **Sturdier AI replies:** the reply is read even when the model writes the call as text, wraps it in a code block or thinks out loud first. One retry when a reply can't be read, more room for models that think before answering, and unreadable replies are logged (the model's words only) so they can be fixed.
-- Picking a suggested choice after "Which one did you mean?" replaces the previous choice instead of piling them up.
+- **Explain this in plain words** under every answer and unusual day, only when pressed. Names from the data are hidden as [A], [B]... before sending and put back afterwards; every number in the AI's text is checked against the numbers sent, and the app's own words are shown if one does not match. "What was sent" shows the exact text.
+- **Which of these might be related?** in the news panel: AI marks at most three headlines that may connect to the change, labelled as a possibility, not proof.
+- **What's next** on the Overview: the coming six months as a likely total and a range, from the data's own seasons and trend (plain maths, no AI), tested on the last six months and labelled close, a rough hint, or not shown. Can be added to the report; "Latest news" shows the last week's headlines on the topic.
+- **Evaluation:** 40 plain-English requests with expected results (`backend/evals/ai_cases.json`), checked in the tests, and `python -m scripts.eval_ai` to score the real model.
+- **Better reading of requests:** worked examples in the AI's instructions; everyday words matched to the data on the server ("women" → Female, "left" → Exited); fields the model names differently, filters written as text or a list, and words like "average" for methods are all understood; when a value is not found in a column with few values, those values are offered to pick from (on screen only).
+- `LLM_MODEL` can list several models, tried in turn when one is busy. The AI's thinking is turned off for these small requests (or kept to the minimum where a model insists), so each request uses a few thousand tokens instead of tens of thousands. A short per-minute limit is waited out once; when the free daily limit is used up, the app says so plainly. Dates written in a request ("from 1 Nov to 1 Dec 2025", "in 2024") are used when the AI leaves them out.
+- The evaluation script shows what the app said for each miss, how many free requests are left today, waits when the AI is busy, stops at the daily limit and resumes with `--start N`.
+- Edge cases: a focus on data without charts, forecasts with filters that match nothing, numeric group names never hidden inside amounts.
 
 ## 2.0.0: You decide, AI understands
 
@@ -17,6 +21,9 @@ All notable changes to InsightPilot. Versions follow the phases in the [roadmap]
 - **Describe the tile** in the dashboard's tile editor.
 - **Private by design:** the AI gets the sentence and column names only, and answers by filling in a form the server checks. Values like "IT" or "engg" are matched to the real data on the server. All numbers come from the app's own code.
 - Tiles can have their own dates and filters, and a number tile can cover the whole selection ("average salary for Sales in 2024").
+- **A new question: "Why was one day high or low?"** Compares a day (or a few days) with the days before it, or with a stretch you name ("than 1–12 Jan"). It shows the gap, which groups made it, the same weekday in that stretch, any public holiday that day, and a daily chart with the day circled. It's in the question builder and can be asked in your own words.
+- **"News from around …" under answers** about a day, a change or a comparison opens the headlines in the side panel.
+- **Sturdier AI replies:** the reply is read even when the model writes the call as text, wraps it in a code block or thinks out loud first. One retry when a reply can't be read, more room for models that think before answering, and unreadable replies are logged (the model's words only) so they can be fixed.
 - `/api/health` reports whether AI is set up. New settings: `LLM_URL`, `LLM_TIMEOUT_SECONDS`.
 
 ## 1.4.0: Report builder

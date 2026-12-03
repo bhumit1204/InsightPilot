@@ -22,7 +22,7 @@ from app.services.analysis_inputs import group_labels, grouping_columns
 from app.services.analysis_service import ViewRequest, get_analysis, load_view
 from app.services.dashboard import render_tile
 from app.services.focus import phrase
-from app.services.measures import HOW_LABELS
+from app.services.measures import HOW_LABELS, ROWS
 from app.services.profile_service import get_profile, load_typed_data
 from app.services.wording import humanize_column
 
@@ -105,10 +105,32 @@ Use only the measure ids, methods and group columns listed. "average" is how=mea
 is max, "lowest" is min, "typical" is median. Put values the user names ("IT", "North")
 in filters exactly as written; give the column only if you are sure. Dates are YYYY-MM-DD;
 "from 1 Nov to 1 Dec" means start 1 Nov, end 1 Dec. Years left out mean the latest year
-in the data that makes sense. If something essential is missing, use clarify with a
-short question and up to 4 choices. If the listed measures and columns cannot answer it
-(a calculation between two columns, a forecast, data that is not there), use
-unsupported and say what is missing in one short sentence."""
+in the data that makes sense.
+Act rather than ask. If the measure is not named ("sales", "how did 2025 do"), leave
+measure out: the app uses its main measure. Leave out anything else you are unsure of;
+the app fills it in. Use clarify only when the request cannot be answered without one
+more detail, with a short question and up to 4 choices.
+If the request needs a measure or column that is not listed ("profit margin" with no
+profit column), a calculation between two columns, a forecast or data that is not there,
+use unsupported and say what is missing in one short sentence.
+
+Examples, for a table with measures sales (sum), price (mean), __rows__ (count) and
+group columns region, team, status:
+- "sales in the north in 2024" -> {"action":"card","measure":"sales","how":"sum",
+  "show":"number","filters":[{"value":"north"}],"start":"2024-01-01","end":"2024-12-31"}
+- "average price by region" -> {"action":"card","measure":"price","how":"mean",
+  "show":"bars","by":"region"}
+- "how many people left" -> {"action":"card","measure":"__rows__","how":"count",
+  "show":"number","filters":[{"value":"left"}]}
+- "which team grew most from 2024 to 2025" -> {"action":"question","question":"growth",
+  "by":"team","before":"2024","after":"2025"}
+- "how did 2025 compare with 2024" -> {"action":"question","question":"compare",
+  "before":"2024","after":"2025"}
+- "why was 3 March 2025 low compared with 1-2 March" -> {"action":"question",
+  "question":"day","period":"2025-03-03","order":"least","compare_start":"2025-03-01",
+  "compare_end":"2025-03-02"}
+- "profit by region" (no profit measure) -> {"action":"unsupported","message":"There is
+  no profit column in this data."}"""
 
 
 # --- what the AI is told about the data ------------------------------------------------------
@@ -166,10 +188,34 @@ def _values(session_id: str) -> dict[str, list[str]]:
     return out
 
 
+# Everyday words for values that files spell differently. Matched on the server only.
+SYNONYMS = [
+    {"female", "females", "woman", "women", "ladies", "lady", "f", "girls"},
+    {"male", "males", "man", "men", "gents", "m", "boys"},
+    {"exited", "left", "leavers", "resigned", "quit", "former", "terminated", "inactive",
+     "churned", "gone"},
+    {"active", "current", "working", "employed", "present", "existing"},
+    {"yes", "y", "true"},
+    {"no", "n", "false"},
+    {"online", "web", "website", "internet", "ecommerce"},
+    {"offline", "store", "in store", "retail store", "shop"},
+    {"cash", "cod", "cash on delivery"},
+    {"card", "credit card", "debit card"},
+]  # fmt: skip
+
+
+def _synonyms(word: str) -> set[str]:
+    return next((group - {word} for group in SYNONYMS if word in group), set())
+
+
 def _match_value(value: str, column: str | None, values: dict[str, list[str]]):
     """Find "it dept" among the real values. Returns (column, value) or close guesses."""
     columns = [column] if column in values else list(values)
     wanted = _norm(value)
+    for other in _synonyms(wanted):  # "women" -> "Female"
+        hits = [(c, v) for c in columns for v in values[c] if _norm(v) == other]
+        if len(hits) == 1:
+            return hits[0], []
     trimmed = re.sub(r"\b(dept|department|team|region|city|state|store|category)\b", "", wanted)
     trimmed = trimmed.strip() or wanted
     for target in (wanted, trimmed):
@@ -209,6 +255,48 @@ def _match_value(value: str, column: str | None, values: dict[str, list[str]]):
     return None, [v for _, v in guesses]
 
 
+MONTH_NUMBERS = {
+    m: i
+    for i, m in enumerate(
+        ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1
+    )
+}
+DAY_MONTH = re.compile(
+    r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
+    r"(?:,?\s+(\d{4}))?",
+    re.I,
+)
+ISO_DAY = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+YEAR_ONLY = re.compile(r"\b(?:in|for|during)\s+(\d{4})\b", re.I)
+
+
+def dates_in(text: str, latest_year: int | None) -> tuple[str | None, str | None]:
+    """Dates written in the request, for when the AI leaves them out:
+    "from 1 nov to 1 dec 2025", "2025-11-01", "in 2024"."""
+    found: list[list] = []
+    for match in DAY_MONTH.finditer(text):
+        day, month, year = match.groups()
+        found.append([int(year) if year else None, MONTH_NUMBERS[month[:3].lower()], int(day)])
+    found += [[int(y), int(m), int(d)] for y, m, d in ISO_DAY.findall(text)]
+    if found:
+        # "1 nov to 1 dec 2025": a day without a year takes the next year written.
+        for i, item in enumerate(found):
+            if item[0] is None:
+                later = next((f[0] for f in found[i + 1 :] if f[0]), None)
+                item[0] = later or latest_year
+        days = []
+        for year, month, day in found[:2]:
+            try:
+                days.append(date(year, month, day).isoformat())
+            except (TypeError, ValueError):
+                return None, None
+        return days[0], days[-1] if len(days) > 1 else days[0]
+    year = YEAR_ONLY.search(text)
+    if year:
+        return f"{year.group(1)}-01-01", f"{year.group(1)}-12-31"
+    return None, None
+
+
 def _in_order(short: str, long: str) -> bool:
     letters = iter(long)
     return all(ch in letters for ch in short)
@@ -224,10 +312,29 @@ def _day(value: str | None, notes: list[str]) -> str | None:
         return None
 
 
+def _filter_items(raw) -> list[dict]:
+    """Filters as models write them: [{"column", "value"}], {"category": "Travel"},
+    ["category=Travel"] or ["Travel"]."""
+    if isinstance(raw, dict):
+        if "value" in raw:
+            return [raw]
+        return [{"column": k, "value": v} for k, v in raw.items() if isinstance(v, str)]
+    if isinstance(raw, str):
+        raw = [raw]
+    items = []
+    for item in raw or []:
+        if isinstance(item, str):
+            column, sep, value = item.partition("=")
+            items.append({"column": column.strip(), "value": value} if sep else {"value": item})
+        elif isinstance(item, dict):
+            items.append(item)
+    return items
+
+
 def _filters(raw, values: dict[str, list[str]]) -> tuple[list[str], Interpretation | None]:
     found: list[str] = []
-    for item in raw or []:
-        if not isinstance(item, dict) or not str(item.get("value", "")).strip():
+    for item in _filter_items(raw):
+        if not str(item.get("value", "")).strip():
             continue
         value = str(item["value"]).strip()
         column = item.get("column")
@@ -243,6 +350,14 @@ def _filters(raw, values: dict[str, list[str]]) -> tuple[list[str], Interpretati
                 message=f"I could not find “{value}” exactly. Which one did you mean?",
                 choices=guesses,
             )
+        if column in values and 1 < len(values[column]) <= 12:
+            # The values are offered here on the screen; they were never sent to the AI.
+            return found, Interpretation(
+                kind="clarify",
+                message=f"I could not find “{value}” in {humanize_column(column).lower()}. "
+                "Which one did you mean?",
+                choices=values[column][:8],
+            )
         return found, Interpretation(
             kind="clarify",
             message=f"I could not find “{value}” in your data. Check the spelling, or name "
@@ -254,7 +369,9 @@ def _filters(raw, values: dict[str, list[str]]) -> tuple[list[str], Interpretati
 # --- the result ------------------------------------------------------------------------------
 
 
-def _card(session_id: str, args: dict, controls: Controls, values, notes) -> Interpretation:
+def _card(
+    session_id: str, args: dict, controls: Controls, values, notes, text: str = ""
+) -> Interpretation:
     measures = {m.id: m.label for m in controls.measures}
     measure = _pick(args.get("measure"), measures)
     if args.get("measure") and not measure:
@@ -278,6 +395,9 @@ def _card(session_id: str, args: dict, controls: Controls, values, notes) -> Int
     if problem:
         return problem
     start, end = _day(args.get("start"), notes), _day(args.get("end"), notes)
+    if not start and not end:  # dates written in the request but left out by the AI
+        latest = int(controls.date_max[:4]) if controls.date_max else None
+        start, end = dates_in(text, latest)
     if start and end and start > end:
         start, end = end, start
     if show in ("line", "lines") and not controls.date_max:
@@ -323,7 +443,9 @@ def _card(session_id: str, args: dict, controls: Controls, values, notes) -> Int
     )
 
 
-def _question(session_id: str, args: dict, controls: Controls, values, notes) -> Interpretation:
+def _question(
+    session_id: str, args: dict, controls: Controls, values, notes, text: str = ""
+) -> Interpretation:
     kind = args.get("question")
     if kind not in KINDS:
         return Interpretation(kind="clarify", message="What would you like to know about it?")
@@ -335,6 +457,9 @@ def _question(session_id: str, args: dict, controls: Controls, values, notes) ->
     measure = _pick(args.get("measure"), measures)
     methods = next((m.methods for m in controls.measures if m.id == measure), [])
     if kind == "day":
+        if not (args.get("period") or args.get("start")):  # the day written but left out
+            latest = int(controls.date_max[:4]) if controls.date_max else None
+            args["period"] = dates_in(text, latest)[0]
         period = _day(args.get("period") or args.get("start"), notes)
         last = _day(args.get("end"), notes) if not args.get("period") else None
         if not period:
@@ -385,10 +510,39 @@ def _question(session_id: str, args: dict, controls: Controls, values, notes) ->
     )  # fmt: skip
 
 
+ALIASES = {
+    "metric": "measure", "value_column": "measure",
+    "aggregation": "how", "method": "how", "agg": "how",
+    "chart": "show", "display": "show", "group_by": "by", "groupby": "by", "group": "by",
+    "split_by": "by", "filter": "filters", "where": "filters",
+    "from": "start", "to": "end", "date_from": "start", "date_to": "end",
+}  # fmt: skip
+HOW_WORDS = {"average": "mean", "avg": "mean", "total": "sum", "count": "count",
+             "maximum": "max", "highest": "max", "minimum": "min", "lowest": "min",
+             "typical": "median"}  # fmt: skip
+
+
+def _tidy(args: dict) -> dict:
+    """Fields under other names, and everyday words for methods."""
+    kind = args.pop("kind", None)
+    if kind in ("card", "question", "clarify", "unsupported") and not args.get("action"):
+        args["action"] = kind
+    elif kind in KINDS and not args.get("question"):
+        args["question"] = kind
+    for alias, name in ALIASES.items():
+        if alias in args and name not in args:
+            args[name] = args.pop(alias)
+    if isinstance(args.get("how"), str):
+        args["how"] = HOW_WORDS.get(args["how"].lower(), args["how"].lower())
+    if args.get("how") == "count" and not args.get("measure"):
+        args["measure"] = ROWS
+    return args
+
+
 def interpret(session_id: str, text: str, transport=None) -> Interpretation:
     controls = get_analysis(session_id, ViewRequest()).controls
     system = f"{RULES}\n\n{_schema_text(controls, date.today())}"
-    args = llm.call_function(system, text.strip(), FUNCTION, transport=transport)
+    args = _tidy(llm.call_function(system, text.strip(), FUNCTION, transport=transport))
     action = args.get("action") or ("question" if args.get("question") else "card")
     notes: list[str] = []
     if action in ("clarify", "unsupported"):
@@ -402,7 +556,7 @@ def interpret(session_id: str, text: str, transport=None) -> Interpretation:
     values = _values(session_id)
     try:
         if action == "question":
-            return _question(session_id, args, controls, values, notes)
-        return _card(session_id, args, controls, values, notes)
+            return _question(session_id, args, controls, values, notes, text)
+        return _card(session_id, args, controls, values, notes, text)
     except AppError as error:
         return Interpretation(kind="clarify", message=error.message)

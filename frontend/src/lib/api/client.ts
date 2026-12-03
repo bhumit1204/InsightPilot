@@ -44,6 +44,10 @@ export type ReportCover = Schemas["ReportCover"];
 export type Focus = Schemas["Focus"];
 export type FocusState = Schemas["FocusState"];
 export type Interpretation = Schemas["Interpretation"];
+export type Explanation = Schemas["Explanation"];
+export type ExplainRequest = Schemas["ExplainRequest"];
+export type RelatedNews = Schemas["RelatedNews"];
+export type Forecast = Schemas["Forecast"];
 export type ReportDocument = Schemas["ReportDocument"];
 
 /** The user's choices, as sent to the server. Empty means "let the app decide". */

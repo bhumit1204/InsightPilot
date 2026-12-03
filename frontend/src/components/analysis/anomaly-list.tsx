@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { ExplainThis } from "@/components/ai/explain";
 import { Badge } from "@/components/ui/badge";
 import type { Anomaly, Question } from "@/lib/api/client";
 
@@ -20,12 +21,28 @@ import { NewsPanel } from "./news-panel";
 import { showChart } from "./show-chart";
 
 const VERDICTS = {
-  data_problem: { tone: "caution", icon: AlertTriangle, label: "Possible data problem" },
-  likely_real: { tone: "ok", icon: CheckCircle2, label: "Looks like a real change" },
-  unclear: { tone: "neutral", icon: CircleHelp, label: "Cause not clear from the data" },
+  data_problem: {
+    tone: "caution",
+    icon: AlertTriangle,
+    label: "Possible data problem",
+  },
+  likely_real: {
+    tone: "ok",
+    icon: CheckCircle2,
+    label: "Looks like a real change",
+  },
+  unclear: {
+    tone: "neutral",
+    icon: CircleHelp,
+    label: "Cause not clear from the data",
+  },
 } as const;
 
-const CHECK_ICONS = { data: AlertTriangle, check: SearchCheck, real: CheckCircle2 } as const;
+const CHECK_ICONS = {
+  data: AlertTriangle,
+  check: SearchCheck,
+  real: CheckCircle2,
+} as const;
 
 const SHOWN_AT_FIRST = 3;
 
@@ -48,21 +65,23 @@ export function AnomalyList({
   const [all, setAll] = useState(false);
   // News is fetched only for the stretches someone asks about: the free quota is small.
   const [newsFor, setNewsFor] = useState<Set<string>>(new Set());
-  const askNews = (id: string) => setNewsFor((current) => new Set(current).add(id));
+  const askNews = (id: string) =>
+    setNewsFor((current) => new Set(current).add(id));
   const shown = all ? anomalies : anomalies.slice(0, SHOWN_AT_FIRST);
   return (
     <div className="flex flex-col gap-3">
       <div>
         <h2 className="text-xl font-bold">Unusual days and months</h2>
         <p className="text-sm text-ink-muted">
-          Compared with what was usual around each one. We checked each for data problems and likely
-          causes.
+          Compared with what was usual around each one. We checked each for data
+          problems and likely causes.
         </p>
       </div>
       <ul className="flex flex-col gap-3">
         {shown.map((anomaly) => {
           const verdict = VERDICTS[anomaly.verdict];
-          const Direction = anomaly.direction === "up" ? ArrowUpRight : ArrowDownRight;
+          const Direction =
+            anomaly.direction === "up" ? ArrowUpRight : ArrowDownRight;
           return (
             <li
               key={anomaly.id}
@@ -93,7 +112,9 @@ export function AnomalyList({
                           aria-hidden
                           className={
                             "mt-0.5 size-4 shrink-0 " +
-                            (check.verdict === "real" ? "text-ok" : "text-caution")
+                            (check.verdict === "real"
+                              ? "text-ok"
+                              : "text-caution")
                           }
                         />
                         {check.text}
@@ -102,6 +123,18 @@ export function AnomalyList({
                   })}
                 </ul>
               )}
+              <div className="pl-11">
+                <ExplainThis
+                  sessionId={sessionId}
+                  facts={{
+                    title: anomaly.headline,
+                    lines: [
+                      anomaly.detail,
+                      ...anomaly.checks.map((c) => c.text),
+                    ],
+                  }}
+                />
+              </div>
               {(anomaly.why || anomaly.chart_id || newsEnabled) && (
                 <div className="flex flex-wrap gap-x-4 gap-y-1 pl-11">
                   {anomaly.why && onWhy && (
@@ -147,6 +180,7 @@ export function AnomalyList({
                       end: anomaly.end,
                       label: anomaly.label,
                       focus: anomaly.focus,
+                      about: `${anomaly.headline} ${anomaly.detail}`,
                     }}
                   />
                 </div>

@@ -7,6 +7,7 @@ answers by calling one function, so its reply is data the app checks, not text i
 import json
 import logging
 import re
+import time
 
 import httpx
 
@@ -15,6 +16,9 @@ from app.core.errors import AppError
 
 logger = logging.getLogger(__name__)
 
+MAX_WAIT_SECONDS = 20
+# Models that refused to turn thinking off, so they are not asked again.
+_MUST_THINK: set[str] = set()
 # Tests put a fake OpenRouter here.
 TRANSPORT: httpx.BaseTransport | None = None
 
@@ -82,16 +86,23 @@ def call_function(system: str, user: str, function: dict, transport=None) -> dic
     settings = get_settings()
     if not ai_enabled():
         raise _unavailable("AI is not set up on this server. You can still use the picks.")
+    # "a:free, b:free" tries the next model when one is busy or down (OpenRouter routing).
+    models = [m.strip() for m in settings.llm_model.split(",") if m.strip()]
     body = {
-        "model": settings.llm_model,
+        "model": models[0],
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "tools": [{"type": "function", "function": function}],
         "tool_choice": {"type": "function", "function": {"name": function["name"]}},
         "temperature": 0,
-        # Thinking models spend tokens before the call; too few and the call is cut off.
-        "max_tokens": 4000,
-        "reasoning": {"effort": "low"},
+        # Filling in a form needs no long thinking: thinking off keeps each request to a few
+        # thousand tokens. Models that cannot turn it off get the smallest amount instead.
+        "max_tokens": 1200,
+        "reasoning": {"effort": "none"},
     }
+    if models[0] in _MUST_THINK:
+        body |= {"max_tokens": 3000, "reasoning": {"effort": "minimal"}}
+    if len(models) > 1:
+        body["models"] = models
     headers = {
         "Authorization": f"Bearer {settings.openrouter_api_key.get_secret_value()}",
         "X-Title": "InsightPilot",
@@ -104,6 +115,13 @@ def call_function(system: str, user: str, function: dict, transport=None) -> dic
                 {"role": "user", "content": f"Answer only by calling {function['name']}."},
             ]
         response = _post(settings, body, headers, transport)
+        if response.status_code == 400 and "reason" in response.text.lower():
+            # This model always thinks: ask for as little as it allows, and remember.
+            _MUST_THINK.add(models[0])
+            body |= {"max_tokens": 3000, "reasoning": {"effort": "minimal"}}
+            response = _post(settings, body, headers, transport)
+        if response.status_code >= 400:
+            raise _refused(response)
         try:
             return _read(response)
         except (KeyError, IndexError, TypeError, ValueError) as exc:
@@ -115,20 +133,60 @@ def call_function(system: str, user: str, function: dict, transport=None) -> dic
     ) from reply_problem
 
 
+MAX_WAIT_SECONDS = 8  # a short per-minute limit is waited out once; anything longer is not
+
+
 def _post(settings, body: dict, headers: dict, transport) -> httpx.Response:
-    try:
-        with httpx.Client(
-            transport=transport or TRANSPORT, timeout=settings.llm_timeout_seconds
-        ) as client:
-            response = client.post(settings.llm_url, json=body, headers=headers)
-    except httpx.HTTPError as exc:
-        logger.warning("AI request failed: %s", type(exc).__name__)
-        raise _unavailable("The AI service could not be reached. Try again in a moment.") from exc
-    if response.status_code == 429:
-        raise _unavailable("The AI is busy (too many requests). Try again in a minute.")
-    if response.status_code in (401, 403):
-        raise _unavailable("The AI key was not accepted. Check OPENROUTER_API_KEY.")
-    if response.status_code >= 400:
-        logger.warning("AI request returned %s: %.300s", response.status_code, response.text)
-        raise _unavailable("The AI service had a problem. Try again in a moment.")
+    """Send once; on "too many requests", wait as asked (up to 20 seconds) and send again."""
+    for attempt in range(2):
+        try:
+            with httpx.Client(transport=transport or TRANSPORT,
+                              timeout=settings.llm_timeout_seconds) as client:  # fmt: skip
+                response = client.post(settings.llm_url, json=body, headers=headers)
+        except httpx.HTTPError as exc:
+            logger.warning("AI request failed: %s", type(exc).__name__)
+            raise _unavailable(
+                "The AI service could not be reached. Try again in a moment."
+            ) from exc
+        if response.status_code != 429 or attempt or _daily_limit(response):
+            return response
+        wait = _retry_after(response)
+        if wait is None or wait > MAX_WAIT_SECONDS:
+            return response
+        time.sleep(wait)
     return response
+
+
+def _retry_after(response: httpx.Response) -> float | None:
+    value = response.headers.get("Retry-After")
+    if value is None:
+        return 3.0  # free models: a short pause often frees a slot
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def _daily_limit(response: httpx.Response) -> bool:
+    """Free models allow a set number of requests a day; waiting a moment will not help."""
+    text = response.text.lower()
+    return "per-day" in text or "per day" in text or "daily" in text
+
+
+def _refused(response: httpx.Response) -> AppError:
+    if response.status_code == 429 and _daily_limit(response):
+        return AppError(
+            "AI_DAILY_LIMIT",
+            "Today's free AI requests are used up. They come back tomorrow (midnight UTC), "
+            "or add a little credit on OpenRouter for a much higher limit. Everything else "
+            "in the app still works.",
+            status_code=429,
+        )
+    if response.status_code == 429:
+        return _unavailable("The AI is busy (too many requests). Try again in a minute.")
+    if response.status_code in (401, 403):
+        return _unavailable("The AI key was not accepted. Check OPENROUTER_API_KEY.")
+    if response.status_code == 402:
+        return _unavailable("The AI account is out of credit. Use a free model or add credit.")
+    logger.warning("AI request returned %s: %.300s", response.status_code, response.text)
+    return _unavailable("The AI service had a problem. Try again in a moment.")

@@ -10,6 +10,7 @@ import Link from "next/link";
 
 import { useAsking } from "@/components/analysis/asking";
 import { InteractiveChart } from "@/components/analysis/chart-actions";
+import { ForecastSection } from "@/components/analysis/forecast-section";
 import { FirstTimeTips } from "@/components/analysis/first-time-tips";
 import { InsightList } from "@/components/analysis/insight-list";
 import { keyFigure, storySentence } from "@/components/session/data-story";
@@ -145,6 +146,12 @@ export function OverviewPage({ sessionId }: { sessionId: string }) {
                   />
                 </section>
               )}
+
+              <ForecastSection
+                sessionId={sessionId}
+                newsEnabled={analysis.data.news_enabled}
+                topic={ctx?.domain_label.toLowerCase() ?? "your field"}
+              />
 
               {analysis.data.anomalies.length > 0 && (
                 <section

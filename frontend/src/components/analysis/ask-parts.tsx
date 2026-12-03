@@ -23,7 +23,10 @@ import type {
 } from "@/lib/api/client";
 import { useAddToReport } from "@/lib/api/hooks";
 
+import { ExplainThis } from "@/components/ai/explain";
+
 import { useAsking } from "./asking";
+import type { NewsWindow } from "./news-panel";
 import { Chart } from "./chart";
 import { InlineSelect, type Option } from "./inline-select";
 
@@ -366,8 +369,16 @@ export function AnswerCard({
         )}
       </div>
       {answer.chart && <Chart spec={answer.chart} />}
+      <AnswerExplain answer={answer} />
       <div className="flex flex-wrap items-center gap-2">
-        {answer.news && <NewsButton window={answer.news} />}
+        {answer.news && (
+          <NewsButton
+            window={{
+              ...answer.news,
+              about: `${answer.headline} ${answer.detail ?? ""}`,
+            }}
+          />
+        )}
         <AddAnswerToReport answer={answer} />
       </div>
       {answer.follow_ups.length > 0 && (
@@ -422,12 +433,25 @@ function AddAnswerToReport({ answer }: { answer: Answer }) {
 }
 
 /** Headlines from around the day or period an answer is about, in the side panel. */
-function NewsButton({ window }: { window: NonNullable<Answer["news"]> }) {
+function NewsButton({ window }: { window: NewsWindow }) {
   const { showNews } = useAsking();
   return (
     <Button variant="secondary" size="sm" onClick={() => showNews(window)}>
       <Newspaper aria-hidden />
       News from around {window.label}
     </Button>
+  );
+}
+
+function AnswerExplain({ answer }: { answer: Answer }) {
+  const { id } = useParams<{ id: string }>();
+  return (
+    <ExplainThis
+      sessionId={id}
+      facts={{
+        title: answer.headline,
+        lines: [answer.detail ?? "", ...answer.points].filter(Boolean),
+      }}
+    />
   );
 }

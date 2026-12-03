@@ -60,8 +60,8 @@ def save_focus(session_id: str, focus: Focus) -> FocusState:
         if request.start and request.end and request.start > request.end:
             raise AppError("INVALID_VIEW", "The start date is after the end date.")
         # Checks every choice (columns, filters, dates, time scale) before keeping them.
-        analysis = get_analysis(session_id, request)
-        if not analysis.charts and not analysis.insights:
+        if load_view(session_id, request).df.empty:
             raise AppError("EMPTY_FOCUS", "No rows match these choices. Try a wider period.")
+        get_analysis(session_id, request)
     storage.write_json(session_id, storage.FOCUS_FILE, focus.model_dump())
     return get_focus(session_id)

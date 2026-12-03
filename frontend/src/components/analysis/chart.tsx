@@ -39,7 +39,9 @@ const END_LABEL_SPACE = 104;
 const NARROW = 560;
 
 function colorFor(spec: ChartSpec, index: number, colors: ChartColors): string {
-  return spec.series[index].other ? colors.other : colors.series[index % colors.series.length];
+  return spec.series[index].other
+    ? colors.other
+    : colors.series[index % colors.series.length];
 }
 
 function tooltipBox(colors: ChartColors) {
@@ -49,14 +51,25 @@ function tooltipBox(colors: ChartColors) {
     borderWidth: 1,
     padding: [8, 12],
     textStyle: { color: colors.ink, fontFamily: FONT, fontSize: 13 },
-    extraCssText: "box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); border-radius: 8px;",
+    extraCssText:
+      "box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); border-radius: 8px;",
   };
 }
 
-type TooltipParam = { seriesName: string; name: string; value: number | null; color: string };
+type TooltipParam = {
+  seriesName: string;
+  name: string;
+  value: number | null;
+  color: string;
+};
 
-function lineOption(spec: ChartSpec, colors: ChartColors, wide: boolean): EChartsCoreOption {
+function lineOption(
+  spec: ChartSpec,
+  colors: ChartColors,
+  wide: boolean,
+): EChartsCoreOption {
   const many = spec.series.length > 1;
+  const forecast = spec.id === "forecast";
   const fmt = spec.value_format;
   return {
     grid: {
@@ -78,7 +91,10 @@ function lineOption(spec: ChartSpec, colors: ChartColors, wide: boolean): EChart
       : undefined,
     tooltip: {
       trigger: "axis",
-      axisPointer: { type: "line", lineStyle: { color: colors.muted, type: "dashed" } },
+      axisPointer: {
+        type: "line",
+        lineStyle: { color: colors.muted, type: "dashed" },
+      },
       ...tooltipBox(colors),
       formatter: (params: TooltipParam[]) => {
         const rows = params
@@ -120,7 +136,13 @@ function lineOption(spec: ChartSpec, colors: ChartColors, wide: boolean): EChart
       type: "line",
       name: s.name,
       data: s.values,
-      color: colorFor(spec, i, colors),
+      // A forecast: the likely path dashed in the same colour, the range as faint dotted lines.
+      color:
+        forecast && i > 0
+          ? i === 1
+            ? colorFor(spec, 0, colors)
+            : colors.muted
+          : colorFor(spec, i, colors),
       // Unusual periods are circled in route magenta, the colour for "look closer".
       markPoint:
         i === 0 && spec.marks.length
@@ -128,7 +150,11 @@ function lineOption(spec: ChartSpec, colors: ChartColors, wide: boolean): EChart
               symbol: "circle",
               symbolSize: 16,
               silent: true,
-              itemStyle: { color: "transparent", borderColor: colors.route, borderWidth: 2.5 },
+              itemStyle: {
+                color: "transparent",
+                borderColor: colors.route,
+                borderWidth: 2.5,
+              },
               label: { show: false },
               data: spec.marks
                 .map((mark) => {
@@ -141,7 +167,12 @@ function lineOption(spec: ChartSpec, colors: ChartColors, wide: boolean): EChart
                 .filter((point) => point !== null),
             }
           : undefined,
-      lineStyle: { width: 2 },
+      lineStyle:
+        forecast && i > 0
+          ? i === 1
+            ? { width: 2, type: "dashed" }
+            : { width: 1, type: "dotted" }
+          : { width: 2 },
       showSymbol: spec.categories.length <= 12,
       symbol: "circle",
       symbolSize: 8,
@@ -200,7 +231,13 @@ function barOption(spec: ChartSpec, colors: ChartColors): EChartsCoreOption {
     },
   };
   return {
-    grid: { left: 8, right: spec.horizontal ? 72 : 16, top: 16, bottom: 8, containLabel: true },
+    grid: {
+      left: 8,
+      right: spec.horizontal ? 72 : 16,
+      top: 16,
+      bottom: 8,
+      containLabel: true,
+    },
     tooltip: {
       trigger: "item",
       ...tooltipBox(colors),
@@ -216,7 +253,9 @@ function barOption(spec: ChartSpec, colors: ChartColors): EChartsCoreOption {
         data,
         barMaxWidth: 28,
         barCategoryGap: spec.horizontal ? "35%" : "12%",
-        itemStyle: { borderRadius: spec.horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
+        itemStyle: {
+          borderRadius: spec.horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0],
+        },
         // A few bars: the value sits at the end of each, so no one has to read the axis.
         label: spec.horizontal
           ? {
@@ -224,7 +263,8 @@ function barOption(spec: ChartSpec, colors: ChartColors): EChartsCoreOption {
               position: "right",
               color: colors.ink,
               fontFamily: FONT,
-              formatter: (p: { value: number }) => formatChartValue(p.value, fmt),
+              formatter: (p: { value: number }) =>
+                formatChartValue(p.value, fmt),
             }
           : undefined,
         emphasis: { itemStyle: { opacity: 0.85 } },
@@ -253,7 +293,11 @@ function signed(value: number | null | undefined, spec: ChartSpec): string {
  * bars with an invisible base. The scale is cut so small changes stay visible; the reading
  * line under the chart says so.
  */
-function waterfallOption(spec: ChartSpec, colors: ChartColors, wide: boolean): EChartsCoreOption {
+function waterfallOption(
+  spec: ChartSpec,
+  colors: ChartColors,
+  wide: boolean,
+): EChartsCoreOption {
   const fmt = spec.value_format;
   const values = (spec.series[0]?.values ?? []).map((v) => v ?? 0);
   const last = values.length - 1;
@@ -276,8 +320,12 @@ function waterfallOption(spec: ChartSpec, colors: ChartColors, wide: boolean): E
     down.push(value < 0 ? -value : null);
     running += value;
   });
-  const bottoms = values.map((v, i) => (i === 0 || i === last ? v : (base[i] ?? 0)));
-  const tops = values.map((v, i) => (i === 0 || i === last ? v : (base[i] ?? 0) + Math.abs(v)));
+  const bottoms = values.map((v, i) =>
+    i === 0 || i === last ? v : (base[i] ?? 0),
+  );
+  const tops = values.map((v, i) =>
+    i === 0 || i === last ? v : (base[i] ?? 0) + Math.abs(v),
+  );
   const low = Math.min(...bottoms);
   const high = Math.max(...tops);
   const pad = (high - low) * 0.15 || Math.abs(high) * 0.05;
@@ -287,7 +335,12 @@ function waterfallOption(spec: ChartSpec, colors: ChartColors, wide: boolean): E
     i === 0 || i === last
       ? formatChartValue(values[i], fmt)
       : signed(spec.series[0]?.values[i], spec);
-  const bar = (name: string, data: (number | null)[], color: string, radius = 4) => ({
+  const bar = (
+    name: string,
+    data: (number | null)[],
+    color: string,
+    radius = 4,
+  ) => ({
     type: "bar",
     name,
     stack: "waterfall",
@@ -420,7 +473,10 @@ export function Chart({
     return {
       ...base,
       animationDuration: 400,
-      aria: { enabled: true, label: { description: `${spec.title}. ${spec.caption ?? ""}` } },
+      aria: {
+        enabled: true,
+        label: { description: `${spec.title}. ${spec.caption ?? ""}` },
+      },
     };
   }, [spec, colors, wide]);
 
@@ -438,11 +494,20 @@ export function Chart({
     const zr = chart.getZr();
     const locate = (offsetX: number, offsetY: number) => {
       const current = specRef.current;
-      if (!pickRef.current || !current.axis || !chart.containPixel("grid", [offsetX, offsetY])) {
+      if (
+        !pickRef.current ||
+        !current.axis ||
+        !chart.containPixel("grid", [offsetX, offsetY])
+      ) {
         return null;
       }
-      const [a, b] = chart.convertFromPixel({ gridIndex: 0 }, [offsetX, offsetY]) as number[];
-      const index = Math.round(current.kind === "bar" && current.horizontal ? b : a);
+      const [a, b] = chart.convertFromPixel({ gridIndex: 0 }, [
+        offsetX,
+        offsetY,
+      ]) as number[];
+      const index = Math.round(
+        current.kind === "bar" && current.horizontal ? b : a,
+      );
       if (!(index >= 0 && index < current.categories.length)) return null;
       let seriesIndex: number | null = null;
       if (current.kind === "line" && current.series.length > 1) {
@@ -450,7 +515,10 @@ export function Chart({
         current.series.forEach((series, i) => {
           const value = series.values[index];
           if (value === null || value === undefined) return;
-          const [, y] = chart.convertToPixel({ seriesIndex: i }, [index, value]) as number[];
+          const [, y] = chart.convertToPixel({ seriesIndex: i }, [
+            index,
+            value,
+          ]) as number[];
           if (Math.abs(y - offsetY) < best) {
             best = Math.abs(y - offsetY);
             seriesIndex = i;
@@ -467,7 +535,11 @@ export function Chart({
         window.setTimeout(() => chart.dispatchAction({ type: "hideTip" }), 80);
         // From the chart's own position: a touch event has no clientX of its own.
         const box = element.getBoundingClientRect();
-        pickRef.current?.({ ...found, x: box.left + event.offsetX, y: box.top + event.offsetY });
+        pickRef.current?.({
+          ...found,
+          x: box.left + event.offsetX,
+          y: box.top + event.offsetY,
+        });
       }
     });
     zr.on("mousemove", (event) => {
@@ -510,7 +582,9 @@ export function Chart({
       <figcaption className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="flex flex-col gap-1">
           <h3 className="font-bold text-balance">{spec.title}</h3>
-          {spec.caption && <p className="text-sm text-ink-muted">{spec.caption}</p>}
+          {spec.caption && (
+            <p className="text-sm text-ink-muted">{spec.caption}</p>
+          )}
         </div>
         <Button
           variant="ghost"
@@ -526,7 +600,11 @@ export function Chart({
       {showTable ? (
         <ChartTable spec={spec} onPick={onPick} />
       ) : (
-        <div ref={holder} style={{ height: chartHeight(spec) }} className="w-full" />
+        <div
+          ref={holder}
+          style={{ height: chartHeight(spec) }}
+          className="w-full"
+        />
       )}
 
       {(spec.reading || spec.note) && (
@@ -546,7 +624,13 @@ export function Chart({
   );
 }
 
-export function ChartTable({ spec, onPick }: { spec: ChartSpec; onPick?: (pick: ChartPick) => void }) {
+export function ChartTable({
+  spec,
+  onPick,
+}: {
+  spec: ChartSpec;
+  onPick?: (pick: ChartPick) => void;
+}) {
   return (
     <div className="max-h-80 overflow-auto rounded-md border border-rule">
       <table className="w-full text-sm">
@@ -556,7 +640,11 @@ export function ChartTable({ spec, onPick }: { spec: ChartSpec; onPick?: (pick: 
               {spec.kind === "line" ? "Period" : "Group"}
             </th>
             {spec.series.map((s) => (
-              <th key={s.name} scope="col" className="px-3 py-2 text-right font-semibold">
+              <th
+                key={s.name}
+                scope="col"
+                className="px-3 py-2 text-right font-semibold"
+              >
                 {s.name}
               </th>
             ))}
@@ -590,8 +678,13 @@ export function ChartTable({ spec, onPick }: { spec: ChartSpec; onPick?: (pick: 
                 )}
               </th>
               {spec.series.map((s) => (
-                <td key={s.name} className="px-3 py-1.5 text-right tabular-nums">
-                  {spec.kind === "waterfall" && row > 0 && row < spec.categories.length - 1
+                <td
+                  key={s.name}
+                  className="px-3 py-1.5 text-right tabular-nums"
+                >
+                  {spec.kind === "waterfall" &&
+                  row > 0 &&
+                  row < spec.categories.length - 1
                     ? signed(s.values[row], spec)
                     : formatChartValue(s.values[row], spec.value_format)}
                 </td>

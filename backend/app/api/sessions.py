@@ -12,7 +12,9 @@ from app.models.cleaning import CleanLog, CleanRequest, CleanResult
 from app.models.common import ErrorResponse
 from app.models.context import ContextResponse, ContextUpdate
 from app.models.dashboard import Dashboard, SavedDashboard, TileRender, TileRequest
+from app.models.explain import ExplainRequest, Explanation, RelatedNews, RelatedRequest
 from app.models.focus import Focus, FocusState
+from app.models.forecast import Forecast
 from app.models.interpret import Interpretation, InterpretRequest
 from app.models.news import NewsResult
 from app.models.profile import Profile
@@ -24,7 +26,9 @@ from app.services import (
     cleaning,
     context_service,
     dashboard,
+    explain,
     focus,
+    forecast,
     interpret,
     news,
     questions,
@@ -173,6 +177,33 @@ def interpret_request(session_id: str, body: InterpretRequest) -> Interpretation
     """
     storage.get_existing_session(session_id)
     return interpret.interpret(session_id, body.text)
+
+
+@router.post("/{session_id}/explain", response_model=Explanation)
+def explain_facts(session_id: str, body: ExplainRequest) -> Explanation:
+    """Put facts the app found into plain words with AI, only when the user asks.
+
+    Names from the data are hidden as [A], [B]... before sending; `sent` shows exactly what
+    went. Every number in the AI's text is checked against the numbers sent.
+    """
+    storage.get_existing_session(session_id)
+    return explain.explain(session_id, body)
+
+
+@router.post("/{session_id}/news/related", response_model=RelatedNews)
+def related_news(session_id: str, body: RelatedRequest) -> RelatedNews:
+    """Which headlines might be connected to a change (possible context, never a cause)."""
+    storage.get_existing_session(session_id)
+    return explain.related_news(session_id, body)
+
+
+@router.get("/{session_id}/forecast", response_model=Forecast)
+def read_forecast(
+    session_id: str, request: Annotated[analysis_service.ViewRequest, Depends(view_request)]
+) -> Forecast:
+    """What the next few months may look like, as a range, from the data's own trend and
+    seasons. Plain maths, no AI; says so when the data is too short or too uneven."""
+    return forecast.forecast(session_id, request)
 
 
 @router.get("/{session_id}/questions", response_model=QuestionOptions)
