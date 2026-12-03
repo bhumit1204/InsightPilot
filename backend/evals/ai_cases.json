@@ -13,6 +13,7 @@
   {"sample": "retail_sales", "text": "which region sells the most?", "expect": {"kind": "question", "question": "top", "by": "region"}},
   {"sample": "retail_sales", "text": "which product sold the least units", "expect": {"kind": "question", "question": "top", "by": "product", "order": "least"}},
   {"sample": "retail_sales", "text": "which category grew the most from 2024 to 2025", "expect": {"kind": "question", "question": "growth", "by": "category"}},
+  {"sample": "retail_sales", "text": "which region had the lowest revenue growth in 2024?", "expect": {"kind": "question", "question": "growth", "by": "region", "order": "least"}},
   {"sample": "retail_sales", "text": "how did 2025 compare with 2024", "expect": {"kind": "question", "question": "compare"}},
   {"sample": "retail_sales", "text": "when was revenue highest", "expect": {"kind": "question", "question": "peak", "order": "most"}},
   {"sample": "retail_sales", "text": "worst month for sales", "expect": {"kind": "question", "question": "peak", "order": "least"}},

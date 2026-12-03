@@ -87,8 +87,11 @@ def test_retail_charts_and_insights():
     assert sum(bars) == pytest.approx(data["revenue_inr"].sum(), rel=1e-6)
 
     headlines = [card["headline"] for card in result["insights"]]
-    # The planted lockdown dip is found once, by the anomaly checks, not again as an insight.
-    assert not any("unusually" in h for h in headlines)
+    # Only the biggest event (the 2020 lockdown) is repeated as a finding; the rest stay in
+    # "Unusual days and months". The festive season and West's slump surface too.
+    assert [h for h in headlines if "unusually" in h] == ["Apr – Jun 2020: unusually low"]
+    assert "October and November run high year after year" in headlines
+    assert "West fell behind in 2025" in headlines
     assert any(a["label"] == "Apr – Jun 2020" for a in result["anomalies"])
     assert len(result["insights"]) <= 5
 

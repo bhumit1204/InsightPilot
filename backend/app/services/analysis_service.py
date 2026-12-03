@@ -33,7 +33,7 @@ from app.services.analysis_inputs import (
 from app.services.anomalies import build_anomalies, mark_trend
 from app.services.charts import build_charts
 from app.services.context_service import get_context
-from app.services.insights import build_insights
+from app.services.insights import build_insights, with_events
 from app.services.measures import HOW_LABELS, ROWS, Measure, build_measure, measure_choices
 from app.services.profile_service import get_profile, load_typed_data
 from app.services.wording import GRAIN_NOUNS, humanize_column
@@ -292,6 +292,7 @@ def get_analysis(session_id: str, request: ViewRequest | None = None) -> Analysi
         charts, insights = build_charts(inputs), build_insights(inputs)
         anomalies = build_anomalies(inputs, profile, context.get("region"))
         mark_trend(charts, anomalies, inputs.time.grain if inputs.time else None)
+        insights = with_events(insights, anomalies)
 
     view = ViewState(
         measure=measure.id,

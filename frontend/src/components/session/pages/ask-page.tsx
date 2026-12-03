@@ -5,27 +5,9 @@ import { AskAnything } from "@/components/ai/ask-anything";
 import { Builder, Chips } from "@/components/analysis/ask-parts";
 import { AskedAnswer, useAsking } from "@/components/analysis/asking";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Controls } from "@/lib/api/client";
 import { useAnalysis, useQuestions } from "@/lib/api/hooks";
+import { examplePlaceholder, exampleRequests } from "@/lib/examples";
 
-/** Two requests built from this file's own columns, to show what can be asked. */
-function exampleRequests(controls: Controls): string[] {
-  const main = controls.measures.find(
-    (m) => m.id === controls.recommended.measure,
-  );
-  const other = controls.measures.find(
-    (m) => m.id !== main?.id && !m.id.startsWith("__"),
-  );
-  const group = controls.groups[0];
-  const value = group?.values[0];
-  const name = (label: string) =>
-    label.replace(/\s*\(.*?\)/g, "").toLowerCase();
-  const out: string[] = [];
-  if (main && value) out.push(`${name(main.label)} for ${value}`);
-  if (other && group)
-    out.push(`average ${name(other.label)} by ${name(group.label)}`);
-  return out;
-}
 
 /** Questions on the left (ready-made or built from dropdowns), answers as a running list. */
 export function AskPage({ sessionId }: { sessionId: string }) {
@@ -43,6 +25,7 @@ export function AskPage({ sessionId }: { sessionId: string }) {
             busy={busy}
             label="Ask in your own words"
             examples={examples}
+            placeholder={examplePlaceholder(analysis.data?.controls)}
           />
         </section>
         <section aria-labelledby="ready-made" className="flex flex-col gap-3">

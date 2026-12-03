@@ -337,3 +337,17 @@ def test_each_visitor_gets_a_share_of_the_ai(monkeypatch):
     other = client.post(f"/api/sessions/{session_id}/interpret", json={"text": "salary"},
                         headers={"x-forwarded-for": "198.51.100.7"})  # fmt: skip
     assert other.status_code == 200  # someone else still has their share
+
+
+def test_the_users_words_win_over_a_careless_reply(monkeypatch):
+    """A real miss: the model answered "which region had the lowest growth" with category and
+    most. The request's own words put region, least and the years back."""
+    FakeAI(monkeypatch, {"action": "question", "question": "top", "by": "category",
+                         "order": "most"})  # fmt: skip
+    session_id = start("retail_sales")
+    result = ask(session_id, "which region had the lowest revenue growth in 2024?")
+    q = result["answer"]["question"]
+    assert (q["kind"], q["group"], q["order"]) == ("growth", "region", "least")
+    assert (q["before"], q["after"]) == ("2023", "2024")
+    assert result["sentence"].startswith("Which region")
+    assert "least" in result["answer"]["headline"] or "fell" in result["answer"]["headline"]

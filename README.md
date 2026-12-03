@@ -13,7 +13,7 @@ No sign-up: open the app and pick a sample, or upload your own CSV or Excel file
 
 InsightPilot is a data analyst assistant for small businesses and non-technical teams. Upload any CSV (sales, HR, expenses) and it profiles the data, builds charts, writes plain-language insights, answers your questions, and explains unusual jumps and dips using the data itself and news from that time.
 
-> **Status:** v2.2.0 (complete). Upload a CSV or Excel file in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and lets you write a report from it in a simple editor and download it as a PDF. Right after upload you choose: let the app pick what stands out, or say what you need, by picking or in your own words. AI reads requests in plain words, explains findings on request with names hidden, and points out headlines that may be related; it never sees your rows and never calculates anything. A "What's next" forecast shows the coming months as a tested range. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
+> **Status:** v2.3.0 (complete). Upload a CSV or Excel file in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and lets you write a report from it in a simple editor and download it as a PDF. Right after upload you choose: let the app pick what stands out, or say what you need, by picking or in your own words. AI reads requests in plain words, explains findings on request with names hidden, and points out headlines that may be related; it never sees your rows and never calculates anything. A "What's next" forecast shows the coming months as a tested range. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ---
 
@@ -486,7 +486,7 @@ The Overview shows the next six months (or eight weeks) as a likely total and a 
 
 ### Checking the AI
 
-`backend/evals/ai_cases.json` holds 40 plain-English requests for the three samples, each with what it should become. The tests check that the ideal reply for each is accepted and computed correctly. To score the real model in your `.env`:
+`backend/evals/ai_cases.json` holds 41 plain-English requests for the three samples, each with what it should become. The tests check that the ideal reply for each is accepted and computed correctly. To score the real model in your `.env`:
 
 ```bash
 cd backend

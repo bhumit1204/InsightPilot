@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { Focus } from "@/lib/api/client";
 import { useAnalysis, useInterpret, useSaveFocus } from "@/lib/api/hooks";
 import { cn } from "@/lib/cn";
+import { examplePlaceholder } from "@/lib/examples";
 
 import { FocusForm, focusFromResult } from "./focus-form";
 
@@ -123,7 +124,7 @@ export function StartChoice({ sessionId }: { sessionId: string }) {
           onAsk={describe}
           busy={interpret.isPending}
           label="Or just describe it"
-          placeholder="e.g. average salary in Sales over the last 12 months, by city"
+          placeholder={examplePlaceholder(analysis.data?.controls)}
         />
         {aiProblem && (
           <p role="alert" className="mt-3 text-sm text-ink-muted">

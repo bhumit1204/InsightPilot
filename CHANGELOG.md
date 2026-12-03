@@ -2,6 +2,15 @@
 
 All notable changes to InsightPilot. Versions follow the phases in the [roadmap](README.md#roadmap).
 
+## 2.3.0: Sharper answers
+
+- **Fixed: a confident wrong answer.** "Which region had the lowest revenue growth in 2024?" came back as "Electronics grew the most from 2023 to 2024". The request's own words now win over a careless AI reply: the group it names, "lowest" or "highest", growth, and the years ("in 2024" means 2024 against 2023). The question is in the AI test set.
+- **"Understood as" for questions too:** an answer to a request in your own words shows your words and how the app read them.
+- **What stands out tells the big stories:** the biggest unusual stretch (the 2020 lockdown), months that run high year after year (the festive season), and a group that fell behind all the others, with where inside it the drop came from (West, mostly Electronics). A small step from one month to the next no longer takes a place.
+- **Reports say "so what":** a "What to do next" section with plain suggestions from the findings (plan for shocks, get ready for the season, protect the biggest line, look into the laggard, budget on the careful side of the forecast), worded for costs where the measure is spending. The summary now says the headline.
+- **News stays on topic:** for a country, its own news is searched first (the Guardian's country section), more topic words are used, and stories that say the topic or the place in their headline or summary come first.
+- Examples in the question boxes come from the file's own columns; opening a sample says what is happening, and that the free server may be waking up; the row limit is written 250,000.
+
 ## 2.2.0: Right files, more data
 
 - **Files that can't be analysed are refused, with the reason** and what a usable file looks like: PDFs, pictures, web pages, JSON, old .xls and Word files, Excel files renamed to .csv, binary files, one column of text, fewer than 10 rows, mostly empty files, and tables with only IDs or free text. Nothing of a refused file is kept.
