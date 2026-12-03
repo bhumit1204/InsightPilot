@@ -60,5 +60,5 @@ def test_zero_keeps_uploads(settings, monkeypatch):
 def test_health_reports_the_version():
     health = client.get("/api/health").json()
     # "ai" depends on the .env of whoever runs the tests.
-    assert health["status"] == "ok" and health["version"] == "2.2.0"
+    assert health["status"] == "ok" and health["version"] == "2.3.0"
     assert isinstance(health["ai"], bool)

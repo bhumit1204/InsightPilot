@@ -3,11 +3,13 @@
 Each fact has a priority; the five most useful become the cards at the top of the overview.
 """
 
+import math
 from dataclasses import dataclass
+from datetime import date
 
 import pandas as pd
 
-from app.models.analysis import InsightCard, Question
+from app.models.analysis import Anomaly, InsightCard, Question
 from app.services.analysis_inputs import FREQ, Grouping, Inputs, full_periods, group_totals
 from app.services.wording import (
     format_percent,
@@ -19,6 +21,8 @@ from app.services.wording import (
 MAX_CARDS = 5
 MEANINGFUL_CHANGE = 0.01  # under 1%: "about the same"
 MOVER_CHANGE = 0.05  # a group must move at least 5% to be called out
+LAGGARD_GAP = 0.05  # five points behind every other group is worth a card
+LATEST_NEWSWORTHY = 0.05  # the latest month against the one before: news only from 5%
 
 
 @dataclass
@@ -131,9 +135,11 @@ def latest_change(inputs: Inputs) -> list[Fact]:
     if change is None:
         return []
     m = inputs.measure
+    # A small step from one month to the next is rarely the story; a big one can be.
+    priority = 65 if abs(change) >= LATEST_NEWSWORTHY else 30
     return [
         Fact(
-            65,
+            priority,
             InsightCard(
                 id="latest-change",
                 headline=(
@@ -237,6 +243,43 @@ def movers(inputs: Inputs, grouping: Grouping, chart_id: str) -> list[Fact]:
     facts: list[Fact] = []
 
     worst = change.idxmin()
+    others = change.drop(worst)
+    gap = float(others.median() - change[worst]) if len(others) else 0.0
+    if change[worst] > -MOVER_CHANGE and gap >= LAGGARD_GAP and len(others) >= 2:
+        # Not a big fall on its own, but far behind every other group: often the real story.
+        # Its biggest falling part (a category within the region, say) says where to look.
+        detail = (
+            f"{'Down' if change[worst] < 0 else 'Up'} {format_percent(change[worst])} on "
+            f"{prev_year.year}, while the other {plural_label(grouping.column)} were "
+            f"{'up' if others.median() > 0 else 'down'} {format_percent(others.median())} "
+            "on average."
+        )
+        inside = next((g for g in inputs.groupings if g.column != grouping.column), None)
+        if inside is not None:
+            mine = df[grouping.column].astype("string") == str(worst)
+            part_before = _group_totals(inputs, inside, df[mine & (year_of == prev_year)])
+            part_after = _group_totals(inputs, inside, df[mine & (year_of == year)])
+            parts = (part_after - part_before).dropna()
+            if len(parts) and parts.min() < 0:
+                part = parts.idxmin()
+                base = part_before.get(part)
+                if base:
+                    detail += (
+                        f" The biggest drop inside it: {part}, down "
+                        f"{format_percent(-parts[part] / abs(base))}."
+                    )
+        facts.append(
+            Fact(
+                92,
+                InsightCard(
+                    id=f"lagged-{grouping.column}",
+                    headline=f"{worst} fell behind in {year.year}",
+                    detail=detail,
+                    direction="down",
+                    chart_id=chart_id,
+                ),
+            )
+        )
     if change[worst] <= -MOVER_CHANGE:
         facts.append(
             Fact(
@@ -288,9 +331,94 @@ def build_insights(inputs: Inputs) -> list[InsightCard]:
         facts += movers(inputs, grouping, chart_id)
         if chart_id == "breakdown":
             facts += concentration(inputs, grouping, chart_id)
+    # Further groupings have no chart of their own, but a group falling behind the rest is
+    # worth knowing wherever it is (a slump in one region, say).
+    for grouping in inputs.groupings[2:4]:
+        for fact in movers(inputs, grouping, "breakdown-2"):
+            if fact.card.id.startswith("lagged-"):
+                fact.card.chart_id = None
+                fact.priority -= 12
+                facts.append(fact)
     # Second-grouping facts are a little less important than the first grouping's.
     for fact in facts:
         if fact.card.chart_id == "breakdown-2":
             fact.priority -= 12
     facts.sort(key=lambda f: f.priority, reverse=True)
     return [f.card for f in facts[:MAX_CARDS]]
+
+
+# --- the big events: long unusual stretches, and highs that come back every year -------------
+
+MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August",
+               "September", "October", "November", "December"]  # fmt: skip
+
+
+def _days(a: Anomaly) -> int:
+    return (date.fromisoformat(a.end) - date.fromisoformat(a.start)).days + 1
+
+
+def event_cards(anomalies: list[Anomaly]) -> list[InsightCard]:
+    """The unusual stretches worth a headline: the biggest one (how far off, for how long),
+    and highs or lows that return in the same months year after year (a festive season)."""
+    real = [a for a in anomalies if a.verdict != "data_problem" and a.expected]
+    cards: list[InsightCard] = []
+    if real:
+        # Far off for a long time beats far off for one day: three months 55% down is the
+        # story of the year; one day 60% up is a footnote.
+        def size(a: Anomaly) -> float:
+            return abs(a.value - a.expected) / abs(a.expected) * math.sqrt(_days(a))
+
+        biggest = max(real, key=size)
+        if _days(biggest) >= 7:
+            cards.append(
+                InsightCard(
+                    id=f"event-{biggest.id}",
+                    headline=biggest.headline,
+                    detail=biggest.detail,
+                    direction=biggest.direction,
+                    chart_id=biggest.chart_id,
+                    why=biggest.why,
+                )
+            )
+    # The same months, high (or low) in two or more different years.
+    for direction in ("up", "down"):
+        by_month: dict[int, set[int]] = {}
+        for a in real:
+            if a.direction != direction:
+                continue
+            start, end = date.fromisoformat(a.start), date.fromisoformat(a.end)
+            for month in {start.month, end.month}:
+                by_month.setdefault(month, set()).add(start.year)
+        # A season can straddle two months (Diwali falls in October or November).
+        windows = []
+        for m in range(1, 13):
+            for months in ([m], [m, m % 12 + 1]):
+                years = set().union(*(by_month.get(x, set()) for x in months))
+                windows.append((len(years), -len(months), months, years))
+        count, _, months, years = max(windows, key=lambda w: (w[0], w[1]))
+        if count < 2:
+            continue
+        years = sorted(years)
+        when = " and ".join(MONTH_NAMES[m - 1] for m in months)
+        verb = "runs" if len(months) == 1 else "run"
+        listed = ", ".join(str(y) for y in years[:-1]) + f" and {years[-1]}"
+        cards.append(
+            InsightCard(
+                id=f"season-{direction}",
+                headline=f"{when} {verb} {'high' if direction == 'up' else 'low'} year after year",
+                detail=f"Unusually {'high' if direction == 'up' else 'low'} in {listed}: a "
+                "seasonal pattern worth planning for.",
+                direction=direction,
+                chart_id="trend",
+            )
+        )
+        break
+    return cards
+
+
+def with_events(insights: list[InsightCard], anomalies: list[Anomaly]) -> list[InsightCard]:
+    """The top finding first, then the big events, then the rest, five in all."""
+    events = [c for c in event_cards(anomalies) if c.id not in {i.id for i in insights}]
+    if not events:
+        return insights
+    return (insights[:1] + events + insights[1:])[:MAX_CARDS]

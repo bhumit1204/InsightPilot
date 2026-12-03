@@ -443,9 +443,61 @@ def _card(
     )
 
 
+LEAST_WORDS = r"lowest|least|smallest|worst|weakest|bottom|fewest|slowest|minimum|poorest"
+MOST_WORDS = r"highest|most|biggest|largest|best|top|fastest|strongest|maximum"
+
+
+def _word(pattern: str, text: str) -> bool:
+    return re.search(rf"\b(?:{pattern})\b", text, re.I) is not None
+
+
+def _group_in_text(text: str, groups: dict[str, str]) -> str | None:
+    """The one group column the request names ("by region", "which regions"), if any."""
+    found = []
+    for column, label in groups.items():
+        names = {_norm(column), _norm(label)}
+        forms = set()
+        for name in names:
+            if not name:
+                continue
+            forms |= {name, name + "s", name[:-1] + "ies" if name.endswith("y") else name + "es"}
+        if any(re.search(rf"\b{re.escape(f)}\b", _norm(text)) for f in forms):
+            found.append(column)
+    return found[0] if len(found) == 1 else None
+
+
+def _years_in_text(text: str) -> list[int]:
+    return sorted({int(y) for y in re.findall(r"\b((?:19|20)\d{2})\b", text)})
+
+
+def _follow_the_words(args: dict, text: str, groups: dict[str, str]) -> dict:
+    """What the request says in so many words wins over what the model filled in: a weak
+    model that answers "which region grew least" with "category" and "most" is corrected
+    here, on the server, from the user's own words."""
+    if args.get("question") == "top" and _word(r"gr[eo]w|growth|growing|rise|rose", text):
+        args["question"] = "growth"
+    least, most = _word(LEAST_WORDS, text), _word(MOST_WORDS, text)
+    if least and not most:
+        args["order"] = "least"
+    elif most and not least:
+        args["order"] = "most"
+    named = _group_in_text(text, groups)
+    if named:
+        args["by"] = named
+    years = _years_in_text(text)
+    if args.get("question") in ("growth", "compare", "why") and years:
+        if len(years) == 1:  # "grew in 2024": 2024 against the year before
+            args["before"], args["after"] = str(years[0] - 1), str(years[0])
+        else:
+            args["before"], args["after"] = str(years[0]), str(years[-1])
+    return args
+
+
 def _question(
     session_id: str, args: dict, controls: Controls, values, notes, text: str = ""
 ) -> Interpretation:
+    groups_by_column = {g.column: g.label for g in controls.groups}
+    args = _follow_the_words(args, text, groups_by_column)
     kind = args.get("question")
     if kind not in KINDS:
         return Interpretation(kind="clarify", message="What would you like to know about it?")

@@ -87,6 +87,105 @@ def chart_node(spec: ChartSpec) -> dict:
     return {"type": "chart", "attrs": {"spec": spec.model_dump(mode="json")}}
 
 
+MAX_STEPS = 5
+BIG_SHARE = 0.5
+ADDITIVE = ("sum", "count", "nunique")  # totals, which can be planned for
+COST_DOMAINS = ("expenses",)
+
+
+def _lower(text: str) -> str:
+    return text[0].lower() + text[1:] if text else text
+
+
+def next_steps(session_id: str, analysis, cost: bool = False) -> list[str]:
+    """Plain recommendations from the findings: the "so what" of the report. Rules, not AI,
+    so every step points back to a number in the report. `cost`: the measure is spending,
+    where growth is a warning, not a win."""
+    steps: list[str] = []
+    measure = next(
+        (m.label for m in analysis.controls.measures if m.id == analysis.view.measure), None
+    )
+    what = _lower(measure) if measure else "the total"
+    shared = False
+    for card in analysis.insights:
+        kind = card.id.split("-")[0]
+        quoted = f"“{card.headline}”"
+        if kind == "event" and card.direction == "down":
+            steps.append(
+                f"Check what caused {quoted}. If it can happen again, decide now what you "
+                "would do: a cash and stock buffer, and what to cut first."
+                if not cost
+                else f"Find out why spending dropped ({quoted}): a saving to keep, or "
+                "something postponed that will come back?"
+            )
+        elif kind == "event":
+            steps.append(
+                f"Find out what drove {quoted}. If it can be repeated, it is worth repeating."
+                if not cost
+                else f"Check what caused {quoted}: a one-off, or a new normal to budget for?"
+            )
+        elif kind == "season":
+            months = card.headline.split(" run")[0]
+            if card.direction == "up":
+                steps.append(
+                    f"Get ready for {months} before they start: stock, staff and marketing "
+                    "in place before the rush, not during it."
+                    if not cost
+                    else f"Budget ahead for {months}, when spending runs high every year."
+                )
+            else:
+                steps.append(f"Use the quieter {months} for maintenance, training or offers.")
+        elif kind in ("concentration", "leader") and " makes up " in card.headline and not shared:
+            name, rest = card.headline.split(" makes up ", 1)
+            share = rest.split("%")[0]
+            try:
+                big = float(share) / 100 >= BIG_SHARE
+            except ValueError:
+                big = False
+            if big:
+                shared = True
+                steps.append(
+                    f"{name} carries {share}% of {what}. Protect it (supply, pricing, key "
+                    "customers) and grow a second line, so one bad season can't sink the total."
+                    if not cost
+                    else f"{name} is {share}% of {what}: the first place to look for savings."
+                )
+        elif kind in ("lagged", "fell"):
+            name = card.headline.split(" fell")[0]
+            steps.append(
+                f"Look into {name}. {card.detail or ''} Talk to the people closest to it before "
+                "it drags the total down."
+                if not cost
+                else f"{name} fell: {card.detail or ''} Check that nothing needed was cut."
+            )
+        elif kind == "grew":
+            name = card.headline.split(" grew")[0]
+            steps.append(
+                f"Back what is working: {card.headline}, the fastest rise. It may deserve more "
+                "stock, space or marketing."
+                if not cost
+                else f"{card.headline}, the fastest-rising cost. Check that the rise was planned."
+            )
+    if analysis.view.how in ADDITIVE:
+        try:
+            from app.services.analysis_service import ViewRequest
+            from app.services.forecast import forecast
+
+            ahead = forecast(session_id, ViewRequest())
+            if ahead.reliability != "none":
+                steps.append(
+                    f"Plan the next months on the careful side. {ahead.headline} "
+                    + (
+                        "Plan around the low end and treat anything above it as a bonus."
+                        if not cost
+                        else "Budget for the high end, so nothing comes as a surprise."
+                    )
+                )
+        except Exception:  # a forecast is a bonus here, never a reason to fail the report
+            pass
+    return list(dict.fromkeys(" ".join(step.split()) for step in steps))[:MAX_STEPS]
+
+
 def starter(session_id: str) -> ReportDocument:
     analysis = get_analysis(session_id)
     context = get_context(session_id)
@@ -98,15 +197,14 @@ def starter(session_id: str) -> ReportDocument:
     time = profile.get("time") or {}
     span = f" from {_day(time['start'])} to {_day(time['end'])}" if time.get("start") else ""
 
-    content: list[dict] = [
-        _heading(1, "Summary"),
-        _para(
-            _text(
-                f"This report covers {profile['rows']:,} records in "
-                f"{metadata.get('filename') or 'the data'}{span}."
-            )
-        ),
-    ]
+    summary = (
+        f"This report covers {profile['rows']:,} records in "
+        f"{metadata.get('filename') or 'the data'}{span}."
+    )
+    if analysis.insights:
+        top = analysis.insights[0]
+        summary += f" The headline: {top.headline}."
+    content: list[dict] = [_heading(1, "Summary"), _para(_text(summary))]
     if analysis.insights:
         content.append(_heading(1, "What stands out"))
         content.append(
@@ -118,6 +216,19 @@ def starter(session_id: str) -> ReportDocument:
                     ]
                     for card in analysis.insights
                 ]
+            )
+        )
+    steps = next_steps(session_id, analysis, cost=context.domain in COST_DOMAINS)
+    if steps:
+        content.append(_heading(1, "What to do next"))
+        content.append(_bullets([[_text(step)] for step in steps]))
+        content.append(
+            _para(
+                _text(
+                    "Suggestions worked out from the numbers above. Check them against what "
+                    "you know about the business, and change them freely.",
+                    ["italic"],
+                )
             )
         )
     for spec in analysis.charts[:2]:

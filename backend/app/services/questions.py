@@ -162,7 +162,7 @@ def question_text(data: Data, q: Question) -> str:
         when = f" in {_label(data, q.period)}" if q.period else ""
         return f"Which {one} has {_amount(m, q.order)}{when}{focus}?"
     if q.kind == "growth":
-        verb = "grew the most" if q.order == "most" else "fell the most"
+        verb = "grew the most" if q.order == "most" else "grew the least or fell the most"
         what = "" if m.how in ("sum", "count") else f" in {m.what_lower}"
         span = f"from {_label(data, q.before)} to {_label(data, q.after)}"
         return f"Which {one} {verb}{what} {span}{focus}?"

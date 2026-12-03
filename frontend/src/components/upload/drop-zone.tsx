@@ -136,7 +136,7 @@ export function DropZone() {
               <p className="text-ink-muted">
                 CSV up to {limits.maxMb} MB
                 {limits.excelMb ? `, Excel (.xlsx) up to ${limits.excelMb} MB` : ", or Excel (.xlsx)"}
-                {limits.maxRows ? `, ${limits.maxRows.toLocaleString("en-IN")} rows` : ""}. The
+                {limits.maxRows ? `, ${limits.maxRows.toLocaleString("en-US")} rows` : ""}. The
                 first row should hold column names.
               </p>
             </div>

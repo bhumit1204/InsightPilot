@@ -34,7 +34,7 @@ PADDING = timedelta(days=3)  # news often comes just before or after a change
 
 # Words for what the data is about. Broad on purpose: the dates do the narrowing.
 TOPICS = {
-    "retail_sales": ["retail", "shopping", "consumer", "sales"],
+    "retail_sales": ["retail", "shopping", "consumer", "sales", "spending", "economy"],
     "hr": ["jobs", "hiring", "layoffs", "employment"],
     "expenses": ["costs", "prices", "inflation"],
     "finance": ["markets", "stocks", "economy"],
@@ -43,6 +43,16 @@ TOPICS = {
     "inventory": ["supply chain", "shortage", "inventory"],
 }
 REGION_WORDS = {"United States": "US", "United Kingdom": "UK", "United Arab Emirates": "UAE"}
+# The Guardian files country news under a tag; searching inside it keeps the results about
+# that country, instead of any story that mentions it once.
+GUARDIAN_TAGS = {
+    "India": "world/india", "US": "us-news/us-news", "UK": "uk/uk",
+    "Australia": "australia-news/australia-news", "Pakistan": "world/pakistan",
+    "Bangladesh": "world/bangladesh", "Sri Lanka": "world/sri-lanka", "China": "world/china",
+    "Japan": "world/japan", "Singapore": "world/singapore", "UAE": "world/united-arab-emirates",
+    "Canada": "world/canada", "Germany": "world/germany", "France": "world/france",
+}  # fmt: skip
+ENOUGH = 3  # fewer from the country's own news: also search everywhere
 
 
 def _quote(word: str) -> str:
@@ -64,7 +74,7 @@ def search_terms(context: dict, focus: str | None = None) -> tuple[list[str], st
 
 def _guardian_query(words: list[str], place: str | None) -> str:
     topic = " OR ".join(_quote(w) for w in words)
-    return f"({topic}) AND {_quote(place)}" if place else topic
+    return f"({topic}) AND {_quote(place)}" if place else f"({topic})"
 
 
 def _gdelt_query(words: list[str], place: str | None) -> str:
@@ -88,19 +98,21 @@ def _clean(text: str | None) -> str | None:
     return text[:240] + "…" if len(text) > 240 else text
 
 
-def from_guardian(key: str, query: str, start: date, end: date) -> list[NewsItem]:
-    data = _get(
-        GUARDIAN_URL,
-        {
-            "q": query,
-            "from-date": start.isoformat(),
-            "to-date": end.isoformat(),
-            "order-by": "relevance",
-            "page-size": 10,
-            "show-fields": "trailText",
-            "api-key": key,
-        },
-    )
+def from_guardian(
+    key: str, query: str, start: date, end: date, tag: str | None = None
+) -> list[NewsItem]:
+    params = {
+        "q": query,
+        "from-date": start.isoformat(),
+        "to-date": end.isoformat(),
+        "order-by": "relevance",
+        "page-size": 10,
+        "show-fields": "trailText",
+        "api-key": key,
+    }
+    if tag:
+        params["tag"] = tag
+    data = _get(GUARDIAN_URL, params)
     items = []
     for result in data.get("response", {}).get("results", []):
         items.append(
@@ -113,6 +125,20 @@ def from_guardian(key: str, query: str, start: date, end: date) -> list[NewsItem
             )
         )
     return items
+
+
+def _on_topic(items: list[NewsItem], words: list[str], place: str | None) -> list[NewsItem]:
+    """Stories that say the topic words or the place in their headline or summary first:
+    a TV listing that mentions India once comes after "Shops close across India"."""
+    terms = [w.lower() for w in words] + ([place.lower()] if place else [])
+
+    def score(item: NewsItem) -> int:
+        text = f"{item.title} {item.snippet or ''}".lower()
+        return sum(bool(re.search(rf"\b{re.escape(t)}", text)) for t in terms)
+
+    scored = sorted(items, key=score, reverse=True)
+    relevant = [i for i in scored if score(i) > 0]
+    return relevant if len(relevant) >= 2 else scored
 
 
 def from_gdelt(query: str, start: date, end: date) -> list[NewsItem]:
@@ -182,7 +208,11 @@ def find_news(session_id: str, start: date, end: date, focus: str | None = None)
     if key:
         tried += 1
         try:
-            items += from_guardian(key, _guardian_query(words, place), first, last)
+            tag = GUARDIAN_TAGS.get(place or "")
+            if tag:  # the country's own news first
+                items += from_guardian(key, _guardian_query(words, None), first, last, tag)
+            if len(items) < ENOUGH:
+                items += from_guardian(key, _guardian_query(words, place), first, last)
         except (httpx.HTTPError, ValueError) as exc:
             failures += 1
             logger.warning("Guardian news search failed: %s", type(exc).__name__)
@@ -194,7 +224,7 @@ def find_news(session_id: str, start: date, end: date, focus: str | None = None)
             failures += 1
             logger.warning("GDELT news search failed: %s", type(exc).__name__)
 
-    result.items = _unique(items)[:MAX_ITEMS]
+    result.items = _on_topic(_unique(items), words, place)[:MAX_ITEMS]
     if result.items:
         result.status = "ok"
     elif tried == 0:

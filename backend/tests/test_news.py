@@ -88,10 +88,27 @@ def test_guardian_headlines_for_an_old_stretch(session_id, calls):
     assert [i["title"] for i in result["items"]] == ["India begins 21-day lockdown"]
     assert result["items"][0]["snippet"] == "Shops close across the country"
     assert result["start"] == "2020-03-22" and result["end"] == "2020-04-03"
+    # India's own news first (the Guardian's India tag), then everywhere if that was thin.
     url, params = calls[0]
-    assert url == news.GUARDIAN_URL and len(calls) == 1  # too old for GDELT
-    assert params["q"] == "(retail OR shopping OR consumer OR sales) AND India"
+    assert url == news.GUARDIAN_URL and params["tag"] == "world/india"
+    assert params["q"] == "(retail OR shopping OR consumer OR sales OR spending OR economy)"
     assert params["from-date"] == "2020-03-22"
+    wide = calls[1][1]
+    assert "tag" not in wide and wide["q"].endswith(") AND India")
+    assert all(url == news.GUARDIAN_URL for url, _ in calls)  # too old for GDELT
+
+
+def test_stories_on_the_topic_come_first():
+    def item(title, snippet=None):
+        return news.NewsItem(title=title, url=f"https://x/{title}", source="x",
+                             published="2020-04-01", snippet=snippet)  # fmt: skip
+
+    items = [item("TV tonight: retiree celebs in India"), item("Police car crash in Melbourne"),
+             item("Shops close", "Retail sales fall across India"),
+             item("Consumer spending slumps")]  # fmt: skip
+    ranked = news._on_topic(items, ["retail", "consumer", "spending"], "India")
+    assert [i.title for i in ranked[:2]] == ["Shops close", "Consumer spending slumps"]
+    assert "Police car crash in Melbourne" not in [i.title for i in ranked]
 
 
 def test_only_topic_words_and_dates_leave_the_server(session_id, calls):
@@ -109,14 +126,15 @@ def test_focus_narrows_the_search(session_id, calls):
 def test_recent_dates_also_ask_gdelt(session_id, calls):
     recent = datetime.now(UTC).date() - timedelta(days=20)
     result = get_news(session_id, recent.isoformat(), recent.isoformat())
-    assert [url for url, _ in calls] == [news.GUARDIAN_URL, news.GDELT_URL]
+    assert [url for url, _ in calls] == [news.GUARDIAN_URL, news.GUARDIAN_URL, news.GDELT_URL]
     assert {i["source"] for i in result["items"]} == {"The Guardian", "example.in"}
 
 
 def test_results_are_cached(session_id, calls):
     get_news(session_id, "2020-03-25", "2020-03-31")
+    made = len(calls)
     get_news(session_id, "2020-03-25", "2020-03-31")
-    assert len(calls) == 1
+    assert len(calls) == made
 
 
 def test_without_a_key_old_news_explains_why(session_id, calls, settings, monkeypatch):

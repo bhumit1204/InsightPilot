@@ -18,14 +18,14 @@ export function AskAnything({
   onAsk,
   busy,
   label = "Ask anything",
-  placeholder = "e.g. average salary in Sales from 1 Nov to 1 Dec",
+  placeholder,
   examples = [],
   compact = false,
 }: {
   onAsk: (text: string) => void;
   busy: boolean;
   label?: string;
-  placeholder?: string;
+  placeholder?: string; // made from the file's own columns where possible
   examples?: string[];
   compact?: boolean;
 }) {
@@ -58,7 +58,11 @@ export function AskAnything({
           value={text}
           maxLength={300}
           disabled={!ready}
-          placeholder={ready ? placeholder : "AI is not set up on this server"}
+          placeholder={
+            ready
+              ? (placeholder ?? "e.g. the total for last year, by month")
+              : "AI is not set up on this server"
+          }
           onChange={(event) => setText(event.target.value)}
           className="h-11 min-w-0 flex-1 rounded-md border border-rule bg-paper px-3 text-ink placeholder:text-ink-muted/70 focus:border-chart-blue disabled:opacity-60"
         />

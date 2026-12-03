@@ -324,8 +324,11 @@ export function AnswerCard({
   onAsk,
   onClose,
   busy,
+  asked,
 }: {
   answer: Answer;
+  /** The user's own words, when the question was asked in a sentence. */
+  asked?: string;
   onAsk: (question: Question) => void;
   onClose?: () => void;
   busy: boolean;
@@ -340,7 +343,17 @@ export function AnswerCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <p className="text-sm text-ink-muted">{answer.text}</p>
+          {asked ? (
+            <>
+              <p className="text-sm text-ink-muted">“{asked}”</p>
+              <p className="text-sm">
+                <span className="text-ink-muted">Understood as: </span>
+                <strong>{answer.text}</strong>
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-ink-muted">{answer.text}</p>
+          )}
           <p className="text-xl font-bold text-balance">{answer.headline}</p>
           {answer.detail && <p className="text-ink-muted">{answer.detail}</p>}
           {answer.points.length > 0 && (

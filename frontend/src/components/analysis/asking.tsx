@@ -225,6 +225,7 @@ export function AskedAnswer({
   return (
     <AnswerCard
       answer={asked.answer}
+      asked={asked.text}
       onAsk={onAsk}
       onClose={onClose}
       busy={busy}
