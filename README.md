@@ -2,6 +2,15 @@
 
 **Upload a CSV or Excel file, get the story behind your data.**
 
+### 🚀 [Try it live: insight-pilot-mu.vercel.app](https://insight-pilot-mu.vercel.app)
+
+| | |
+|---|---|
+| **App** | https://insight-pilot-mu.vercel.app (Next.js on Vercel) |
+| **API** | https://insightpilot-api-ftce.onrender.com ([health](https://insightpilot-api-ftce.onrender.com/api/health)) (FastAPI on Render) |
+
+No sign-up: open the app and pick a sample, or upload your own CSV or Excel file. The API runs on a free plan, so the very first request after a quiet spell can take up to a minute while it wakes. Uploads are deleted after 24 hours.
+
 InsightPilot is a data analyst assistant for small businesses and non-technical teams. Upload any CSV (sales, HR, expenses) and it profiles the data, builds charts, writes plain-language insights, answers your questions, and explains unusual jumps and dips using the data itself and news from that time.
 
 > **Status:** v2.2.0 (complete). Upload a CSV or Excel file in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and lets you write a report from it in a simple editor and download it as a PDF. Right after upload you choose: let the app pick what stands out, or say what you need, by picking or in your own words. AI reads requests in plain words, explains findings on request with names hidden, and points out headlines that may be related; it never sees your rows and never calculates anything. A "What's next" forecast shows the coming months as a tested range. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
@@ -178,6 +187,8 @@ npm run build
 ```
 
 ## Deploy
+
+**Live now:** the app at [insight-pilot-mu.vercel.app](https://insight-pilot-mu.vercel.app) and the API at [insightpilot-api-ftce.onrender.com](https://insightpilot-api-ftce.onrender.com/api/health), deployed exactly as described below. Both redeploy on every merge to `main`; an UptimeRobot check on `/api/health` keeps the API awake.
 
 The frontend goes on [Vercel](https://vercel.com) (free Hobby plan) and the API on [Render](https://render.com) (free web service), so hosting costs nothing.
 
