@@ -320,3 +320,20 @@ def test_thinking_is_turned_off_or_kept_small(monkeypatch):
     assert [c["reasoning"]["effort"] for c in calls] == ["none", "minimal"]
     ask(session_id, "salary")
     assert calls[-1]["reasoning"]["effort"] == "minimal" and len(calls) == 3
+
+
+def test_each_visitor_gets_a_share_of_the_ai(monkeypatch):
+    FakeAI(monkeypatch, {"action": "card", "show": "number"})
+    monkeypatch.setattr(get_settings(), "ai_requests_per_hour", 2)
+    session_id = start("hr_employees")
+    me = {"x-forwarded-for": "203.0.113.5, 10.0.0.1"}
+    for _ in range(2):
+        ok = client.post(f"/api/sessions/{session_id}/interpret", json={"text": "salary"},
+                         headers=me)  # fmt: skip
+        assert ok.status_code == 200
+    over = client.post(f"/api/sessions/{session_id}/interpret", json={"text": "salary"},
+                       headers=me)  # fmt: skip
+    assert over.status_code == 429 and over.json()["error"]["code"] == "AI_VISITOR_LIMIT"
+    other = client.post(f"/api/sessions/{session_id}/interpret", json={"text": "salary"},
+                        headers={"x-forwarded-for": "198.51.100.7"})  # fmt: skip
+    assert other.status_code == 200  # someone else still has their share

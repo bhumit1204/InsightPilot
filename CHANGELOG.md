@@ -2,6 +2,16 @@
 
 All notable changes to InsightPilot. Versions follow the phases in the [roadmap](README.md#roadmap).
 
+## 2.2.0: Right files, more data
+
+- **Files that can't be analysed are refused, with the reason** and what a usable file looks like: PDFs, pictures, web pages, JSON, old .xls and Word files, Excel files renamed to .csv, binary files, one column of text, fewer than 10 rows, mostly empty files, and tables with only IDs or free text. Nothing of a refused file is kept.
+- **Notes on usable files:** summary tables with periods across the top, very few rows, personal-looking columns, and "Grand total" rows at the end (left out automatically). The Overview shows what the file is ready for (totals, groups, trends, forecast) and why not, until closed.
+- **Excel uploads (.xlsx):** the sheet with the most data is read exactly like a CSV.
+- **More data on small servers:** files are read straight from their bytes in slices, text columns that are clearly words are no longer cleaned row by row, memory is handed back between upload steps, and the PDF libraries load only when a PDF is made (about 45 MB less at rest). Measured on a 12-column file: 200,000 rows peaked at 432 MB before, about 330 MB now. Limits are now rows and cells (`MAX_ROWS`, `MAX_CELLS`); the free-plan settings go from 150,000 rows to 250,000.
+- **Uploads are gzipped in the browser** (and `.csv.gz` files are accepted), so a 30 MB CSV usually sends as 5–6 MB. Unpacking stops at the size limit.
+- **The upload page shows the server's own limits** (from `/api/health`); `NEXT_PUBLIC_MAX_UPLOAD_MB` is gone, so the page and the server can no longer disagree.
+- **Each visitor gets a share of the AI** (`AI_REQUESTS_PER_HOUR`, 20 by default), so one visitor can't use up the free daily allowance for everyone.
+
 ## 2.1.0: Complete
 
 - **Explain this in plain words** under every answer and unusual day, only when pressed. Names from the data are hidden as [A], [B]... before sending and put back afterwards; every number in the AI's text is checked against the numbers sent, and the app's own words are shown if one does not match. "What was sent" shows the exact text.
@@ -11,6 +21,7 @@ All notable changes to InsightPilot. Versions follow the phases in the [roadmap]
 - **Better reading of requests:** worked examples in the AI's instructions; everyday words matched to the data on the server ("women" → Female, "left" → Exited); fields the model names differently, filters written as text or a list, and words like "average" for methods are all understood; when a value is not found in a column with few values, those values are offered to pick from (on screen only).
 - `LLM_MODEL` can list several models, tried in turn when one is busy. The AI's thinking is turned off for these small requests (or kept to the minimum where a model insists), so each request uses a few thousand tokens instead of tens of thousands. A short per-minute limit is waited out once; when the free daily limit is used up, the app says so plainly. Dates written in a request ("from 1 Nov to 1 Dec 2025", "in 2024") are used when the AI leaves them out.
 - The evaluation script shows what the app said for each miss, how many free requests are left today, waits when the AI is busy, stops at the daily limit and resumes with `--start N`.
+- **Fits the free server:** memory is handed back after every request, at most two requests are worked on at once on the free plan (`WORKER_THREADS`), files can be capped by rows (`MAX_ROWS`) with a plain message, and the Dockerfile stops memory fragmenting (`MALLOC_ARENA_MAX`). Measured: a 200,000-row file now leaves the server at about 340 MB instead of 490 MB. Expired or cleared uploads say so plainly. Optional GitHub Action keeps the free server awake during the day.
 - Edge cases: a focus on data without charts, forecasts with filters that match nothing, numeric group names never hidden inside amounts.
 
 ## 2.0.0: You decide, AI understands

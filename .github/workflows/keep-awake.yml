@@ -1,0 +1,21 @@
+# Optional: keeps a free Render backend from going to sleep during the day, so visitors do
+# not wait a minute and uploads are not cleared after 15 quiet minutes. Off until you set
+# the repository variable BACKEND_URL (Settings > Secrets and variables > Actions >
+# Variables), e.g. https://insightpilot-api.onrender.com
+name: Keep backend awake
+
+on:
+  schedule:
+    # Every 10 minutes from 03:00 to 18:50 UTC (about 08:30 to 00:20 in India): roughly
+    # 500 of the 750 free hours a month.
+    - cron: "*/10 3-18 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    if: ${{ vars.BACKEND_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping the health check
+        run: curl --silent --show-error --max-time 90 --retry 2 "${{ vars.BACKEND_URL }}/api/health"

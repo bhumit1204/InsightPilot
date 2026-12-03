@@ -36,9 +36,11 @@ def test_upload_creates_session_files(temp_storage):
 
 
 def test_rejects_non_csv():
-    response = upload(SAMPLE_CSV, filename="sales.xlsx")
+    response = upload(SAMPLE_CSV, filename="sales.pdf")
     assert response.status_code == 415
     assert response.json()["error"]["code"] == "UNSUPPORTED_FILE"
+    response = upload(SAMPLE_CSV, filename="sales.xls")
+    assert "Save As" in response.json()["error"]["message"]
 
 
 def test_rejects_too_large_file(monkeypatch):

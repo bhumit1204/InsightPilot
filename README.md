@@ -1,10 +1,10 @@
 # InsightPilot
 
-**Upload a CSV, get the story behind your data.**
+**Upload a CSV or Excel file, get the story behind your data.**
 
 InsightPilot is a data analyst assistant for small businesses and non-technical teams. Upload any CSV (sales, HR, expenses) and it profiles the data, builds charts, writes plain-language insights, answers your questions, and explains unusual jumps and dips using the data itself and news from that time.
 
-> **Status:** v2.1.0 (complete). Upload a CSV in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and lets you write a report from it in a simple editor and download it as a PDF. Right after upload you choose: let the app pick what stands out, or say what you need, by picking or in your own words. AI reads requests in plain words, explains findings on request with names hidden, and points out headlines that may be related; it never sees your rows and never calculates anything. A "What's next" forecast shows the coming months as a tested range. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
+> **Status:** v2.2.0 (complete). Upload a CSV or Excel file in the browser and InsightPilot reads every column, tidies the data automatically, shows the charts and findings that matter, answers everyday questions in one sentence, explains why a number changed, flags unusual days with checks for data problems and likely causes, finds news from around them, and lets you write a report from it in a simple editor and download it as a PDF. Right after upload you choose: let the app pick what stands out, or say what you need, by picking or in your own words. AI reads requests in plain words, explains findings on request with names hidden, and points out headlines that may be related; it never sees your rows and never calculates anything. A "What's next" forecast shows the coming months as a tested range. See the [roadmap](#roadmap) and the [changelog](CHANGELOG.md).
 
 ---
 
@@ -179,23 +179,46 @@ npm run build
 
 ## Deploy
 
-The frontend goes on [Vercel](https://vercel.com) and the API on [Render](https://render.com), both on free plans. Render's free web services sleep after 15 minutes without visits and take about a minute to wake; the header shows "Waking the server up" meanwhile. Free services have 512 MB of memory, so the blueprint limits uploads to 20 MB.
+The frontend goes on [Vercel](https://vercel.com) (free Hobby plan) and the API on [Render](https://render.com) (free web service), so hosting costs nothing.
+
+**What the free API server can take.** It has 512 MB of memory and a tenth of a CPU. Measured with the app's own settings: about 180 MB when idle, about 280 MB after analysing the retail sample and making its PDF, and about 340 MB after a 200,000-row (7 MB) file. Three settings keep it well inside 512 MB, and the blueprint sets them:
+
+| Setting | Free server | What it does |
+| --- | --- | --- |
+| `MAX_UPLOAD_MB` | 15 | Largest file accepted |
+| `MAX_ROWS` | 150000 | Most rows a file may have; larger files get a plain message to trim or split them |
+| `WORKER_THREADS` | 2 | Requests worked on at once; others wait their turn instead of running out of memory together |
+| `MALLOC_ARENA_MAX` | 2 (in the Dockerfile) | Stops Python's memory from fragmenting across threads |
+
+After every request the API also hands freed memory back to the system (`TRIM_MEMORY`, on by default), so one big file does not keep the server near its limit.
+
+**How much data fits.** Memory depends on rows × columns, not megabytes, so the limits are set that way. Measured in v2.2 with a 12-column sales file: 200,000 rows peak near 330 MB while being read and 250,000 near 400 MB, on top of about 130 MB for the server itself. [`render.yaml`](render.yaml) therefore allows 250,000 rows, 3 million cells and 30 MB of CSV on the free plan (512 MB). The browser gzips CSV files before sending, so 30 MB usually uploads as 5–6 MB. Excel files need several times more memory to open, so they are capped at 5 MB there; the upload page suggests saving bigger ones as CSV.
+
+**What "free" means in practice.**
+- The API sleeps after 15 minutes without visits and takes about a minute to wake. The header shows "Waking the server up (can take a minute)" meanwhile.
+- Uploads live on the server's disk, which is cleared when it sleeps or redeploys. A user who comes back after a quiet spell is asked to upload the file again.
+- Optional: [`.github/workflows/keep-awake.yml`](.github/workflows/keep-awake.yml) pings the API every 10 minutes during the day (about 500 of the 750 free hours a month), so it does not sleep while people use it. It runs only once you set the repository variable `BACKEND_URL`.
+- Free AI models and news APIs have their own daily limits; the app keeps working without them.
 
 **1. The API on Render**
 
 1. In Render: **New > Blueprint**, pick this repository. It reads [`render.yaml`](render.yaml) and builds the [`Dockerfile`](Dockerfile).
-2. Fill in the two secret values it asks for:
+2. Fill in the secret values it asks for:
    - `ALLOWED_ORIGINS`: your Vercel address, for example `https://insightpilot.vercel.app`
    - `GUARDIAN_API_KEY`: optional, for news older than three months
-3. When it is live, open `https://<your-service>.onrender.com/api/health`. It should show `{"status":"ok","version":"1.0.0"}`.
+   - `OPENROUTER_API_KEY`: optional, for requests in plain words and explanations
+3. When it is live, open `https://<your-service>.onrender.com/api/health`. It should show `"status":"ok"`, `"version":"2.2.0"` and `"ai":true` (`false` without a key), plus the upload limits.
 
 **2. The frontend on Vercel**
 
 1. In Vercel: **Add New > Project**, import this repository, and set **Root Directory** to `frontend`.
 2. Add environment variables (they are built into the site, so redeploy after changing them):
    - `NEXT_PUBLIC_API_URL`: the Render address, for example `https://insightpilot-api.onrender.com`
-   - `NEXT_PUBLIC_MAX_UPLOAD_MB`: `20`, to match the API
+
+   Upload limits are not set here: the upload page reads them from the API, so the two always agree.
 3. Deploy, then put the Vercel address into `ALLOWED_ORIGINS` on Render if you had not yet.
+
+**3. Optional: keep it awake.** In GitHub: **Settings > Secrets and variables > Actions > Variables > New repository variable**, name `BACKEND_URL`, value your Render address.
 
 To run the API image locally: `docker build -t insightpilot-api .` then `docker run -p 8000:8000 insightpilot-api`.
 
@@ -206,7 +229,7 @@ To run the API image locally: `docker build -t insightpilot-api .` then `docker 
 | GET | `/api/health` | Health check |
 | GET | `/api/samples` | Demo datasets available on the server |
 | POST | `/api/samples/{key}/sessions` | Start a session from a demo dataset |
-| POST | `/api/sessions` | Upload a CSV (max 50 MB); returns a session ID, row and column counts, column names, detected encoding and delimiter |
+| POST | `/api/sessions` | Upload a `.csv`, `.csv.gz` or `.xlsx` (limits from settings); refuses files that are not tables or cannot be analysed (415/422 with the reason), else returns a session ID, counts, column names, encoding, delimiter, the Excel sheet used and `readiness` (what the file is ready for, and warnings) |
 | GET | `/api/sessions/{session_id}` | File name, upload time and original size |
 | DELETE | `/api/sessions/{session_id}` | Delete a session and its data |
 | GET | `/api/sessions/{session_id}/profile` | Column types, roles, statistics, time grain, gaps and quality warnings (cached; add `?refresh=true` to rebuild) |
@@ -463,6 +486,18 @@ python -m scripts.eval_ai --start 20  # carry on after the daily limit
 
 OpenRouter's free models allow 20 requests a minute and 50 a day (1,000 a day once $10 of credits has ever been bought). One run of the evaluation uses about 40.
 
+### Files that can't be analysed (v2.2)
+
+Right after reading, each upload is checked, with no AI:
+
+- **Refused, with the reason and what a usable file looks like:** files that are not tables at all (a PDF, a picture, a web page, JSON, an old .xls or Word file, an Excel file renamed to .csv, anything binary); one column of text; fewer than 10 rows (`MIN_ROWS`); a file that is mostly empty; and tables with nothing to analyse (only IDs, codes or free text: no number, no groups, no dates). Nothing of a refused file is kept.
+- **Accepted with a note:** a summary table with periods across the top, fewer than 100 rows, columns that look personal (email, phone, PAN...), and "Grand total" rows at the end, which are left out so nothing counts twice.
+- **What it's ready for:** totals, comparing groups, trends and unusual days, and the forecast, each with the reason when not (no group column, no dates, less than a year). This shows at the top of the Overview until closed.
+
+Excel (.xlsx) files are read from the sheet with the most data, then go through the same reading as CSV files.
+
+**AI per visitor:** the free AI allowance belongs to the server's key and is shared, so each visitor gets `AI_REQUESTS_PER_HOUR` AI requests (20 by default); after that the AI buttons say when more are available and everything else keeps working.
+
 ### Session storage
 
 Each upload gets its own folder:
@@ -480,6 +515,7 @@ Each upload gets its own folder:
 | `dashboard.json` | The dashboard's tiles, layout and filters, once changed |
 | `report-document.json` | The report being written, once changed |
 | `focus.json` | What the user chose to see after upload |
+| `readiness.json` | What the file is ready for, and notes about it, from the upload check |
 
 A folder is deleted `SESSION_TTL_HOURS` (24) hours after the upload: on startup, every hour after that, and whenever an expired session is opened.
 

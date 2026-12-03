@@ -14,6 +14,7 @@ import { ForecastSection } from "@/components/analysis/forecast-section";
 import { FirstTimeTips } from "@/components/analysis/first-time-tips";
 import { InsightList } from "@/components/analysis/insight-list";
 import { keyFigure, storySentence } from "@/components/session/data-story";
+import { Readiness } from "@/components/session/readiness";
 import { FocusBar, StartChoice } from "@/components/session/start-choice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -66,6 +67,7 @@ export function OverviewPage({ sessionId }: { sessionId: string }) {
         </p>
       )}
 
+      <Readiness sessionId={sessionId} />
       {focus.data?.focus.mode === "unset" ? (
         <StartChoice sessionId={sessionId} />
       ) : (

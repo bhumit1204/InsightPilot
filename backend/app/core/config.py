@@ -13,7 +13,15 @@ class Settings(BaseSettings):
     # Comma-separated list, e.g. "http://localhost:3000,https://myapp.vercel.app"
     allowed_origins: str = "http://localhost:3000"
 
-    max_upload_mb: int = 50
+    max_upload_mb: int = 50  # the CSV's size unpacked (a .csv.gz may be much smaller)
+    # Small servers: the most rows a file may have (0: no limit), how many requests are
+    # worked on at once (0: the default, 40), and whether to hand memory back after each.
+    max_rows: int = 0
+    max_excel_mb: int = 10  # Excel needs far more memory to open than CSV
+    min_rows: int = 10  # fewer rows than this cannot be analysed
+    max_cells: int = 0  # rows × columns (0: no limit); memory grows with cells, not bytes
+    worker_threads: int = 0
+    trim_memory: bool = True
     # Apply safe fixes (removing exact duplicate rows) right after upload; each one can be undone.
     auto_clean: bool = True
     storage_dir: Path = Path("sessions")
@@ -28,6 +36,8 @@ class Settings(BaseSettings):
     openrouter_api_key: SecretStr | None = None
     llm_model: str = ""
     llm_timeout_seconds: float = 30.0
+    # Each visitor's share of the AI, per hour (0: no limit). The free allowance is shared.
+    ai_requests_per_hour: int = 20
     # Any OpenAI-compatible chat endpoint works; OpenRouter by default.
     llm_url: str = "https://openrouter.ai/api/v1/chat/completions"
 

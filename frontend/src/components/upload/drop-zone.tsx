@@ -5,17 +5,27 @@ import { useRouter } from "next/navigation";
 import { type DragEvent, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { MAX_UPLOAD_MB } from "@/lib/api/client";
-import { useUploadCsv } from "@/lib/api/hooks";
+import { DEFAULT_MAX_UPLOAD_MB } from "@/lib/api/client";
+import { useHealth, useUploadCsv } from "@/lib/api/hooks";
 import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format";
 
-function checkFile(file: File): string | null {
-  if (!file.name.toLowerCase().endsWith(".csv")) {
-    return `"${file.name}" is not a CSV file. In Excel, use File > Save As > CSV, then try again.`;
+type Limits = { maxMb: number; excelMb: number; maxRows: number };
+
+function checkFile(file: File, limits: Limits): string | null {
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".xls")) {
+    return `"${file.name}" is an old Excel file. In Excel, use File > Save As > .xlsx or .csv, then try again.`;
   }
-  if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
-    return `"${file.name}" is ${formatBytes(file.size)}. The limit is ${MAX_UPLOAD_MB} MB.`;
+  if (!name.endsWith(".csv") && !name.endsWith(".xlsx") && !name.endsWith(".csv.gz")) {
+    return `"${file.name}" is not a CSV or Excel file. InsightPilot needs a table: column names in the first row, one row per sale, expense or person.`;
+  }
+  const excel = name.endsWith(".xlsx");
+  const limit = excel && limits.excelMb ? limits.excelMb : limits.maxMb;
+  if (!name.endsWith(".gz") && file.size > limit * 1024 * 1024) {
+    return excel
+      ? `"${file.name}" is ${formatBytes(file.size)}; Excel files up to ${limit} MB can be opened here. Save it as CSV in Excel and upload that instead.`
+      : `"${file.name}" is ${formatBytes(file.size)}. The limit is ${limit} MB.`;
   }
   if (file.size === 0) return `"${file.name}" is empty.`;
   return null;
@@ -33,12 +43,19 @@ export function DropZone() {
   const [fileError, setFileError] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const upload = useUploadCsv();
+  const health = useHealth().data;
+  // The server's own limits, so this page always says what it accepts.
+  const limits: Limits = {
+    maxMb: health?.max_upload_mb || DEFAULT_MAX_UPLOAD_MB,
+    excelMb: health?.max_excel_mb ?? 0,
+    maxRows: health?.max_rows ?? 0,
+  };
 
   const busy = upload.isPending;
   const error = fileError ?? upload.error?.message ?? null;
 
   function start(file: File) {
-    const problem = checkFile(file);
+    const problem = checkFile(file, limits);
     setFileError(problem);
     if (problem) return;
     setFileName(file.name);
@@ -69,7 +86,7 @@ export function DropZone() {
     ? null
     : upload.progress < 1
       ? `Uploading ${fileName}: ${percent}%`
-      : `Reading ${fileName}: checking encoding, separators and columns`;
+      : `Reading ${fileName}: checking it is a table, then its columns`;
 
   return (
     <div className="flex flex-col gap-3">
@@ -114,12 +131,17 @@ export function DropZone() {
           <>
             <div className="flex flex-col gap-1">
               <p className="text-xl font-bold">
-                {dragging ? "Drop to start the analysis" : "Drop a CSV file here"}
+                {dragging ? "Drop to start the analysis" : "Drop a CSV or Excel file here"}
               </p>
-              <p className="text-ink-muted">Up to {MAX_UPLOAD_MB} MB. The first row should hold column names.</p>
+              <p className="text-ink-muted">
+                CSV up to {limits.maxMb} MB
+                {limits.excelMb ? `, Excel (.xlsx) up to ${limits.excelMb} MB` : ", or Excel (.xlsx)"}
+                {limits.maxRows ? `, ${limits.maxRows.toLocaleString("en-IN")} rows` : ""}. The
+                first row should hold column names.
+              </p>
             </div>
             <Button size="lg" onClick={() => inputRef.current?.click()}>
-              Choose a CSV file
+              Choose a file
             </Button>
           </>
         )}
@@ -128,10 +150,10 @@ export function DropZone() {
           ref={inputRef}
           id={inputId}
           type="file"
-          accept=".csv,text/csv"
+          accept=".csv,.xlsx,.gz,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           className="sr-only"
           tabIndex={-1}
-          aria-label="Choose a CSV file"
+          aria-label="Choose a CSV or Excel file"
           onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = ""; // allow picking the same file again after an error
